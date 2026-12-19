@@ -418,26 +418,18 @@ def qcolor(hex_color: str, alpha: float = 1.0) -> QColor:
     return color
 
 
-def _build_qss() -> str:
+def menu_qss() -> str:
+    """弹出菜单样式；需显式设置到 QMenu 上，避免被父控件的透明背景样式覆盖。"""
     return f"""
-QWidget {{
-    color: {TEXT};
-    font-family: "{LATIN_FONT}", "{FONT_FAMILY}", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
-}}
-QToolTip {{
-    background-color: {TOOLTIP_BG};
-    color: {TOOLTIP_TEXT};
-    border: none;
-    padding: 6px 10px;
-    font-size: 12px;
-}}
 QMenu {{
     background-color: {MENU_BG};
+    color: {MENU_TEXT};
     border: 1px solid {MENU_BORDER};
     border-radius: 10px;
     padding: 6px;
 }}
 QMenu::item {{
+    background-color: transparent;
     padding: 8px 26px 8px 14px;
     border-radius: 6px;
     color: {MENU_TEXT};
@@ -455,6 +447,23 @@ QMenu::separator {{
     background: {MENU_SEPARATOR};
     margin: 5px 8px;
 }}
+"""
+
+
+def _build_qss() -> str:
+    return f"""
+QWidget {{
+    color: {TEXT};
+    font-family: "{LATIN_FONT}", "{FONT_FAMILY}", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+}}
+QToolTip {{
+    background-color: {TOOLTIP_BG};
+    color: {TOOLTIP_TEXT};
+    border: none;
+    padding: 6px 10px;
+    font-size: 12px;
+}}
+{menu_qss()}
 QScrollArea {{
     border: none;
     background: transparent;

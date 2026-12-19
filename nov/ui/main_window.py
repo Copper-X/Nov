@@ -201,6 +201,7 @@ class MainWindow(QWidget):
     # ------------------------------------------------------------------ context menu
     def _build_context_menu(self) -> QMenu:
         menu = QMenu(self)
+        menu.setStyleSheet(theme.menu_qss())
 
         act_refresh = menu.addAction(t("刷新界面"))
         act_refresh.setShortcut(QKeySequence("F5"))

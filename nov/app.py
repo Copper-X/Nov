@@ -207,6 +207,7 @@ class AppController(QObject):
     # ------------------------------------------------------------------ tray
     def _make_tray_menu(self) -> tuple[QMenu, object]:
         menu = QMenu()
+        menu.setStyleSheet(ui_theme.menu_qss())
         act_open = menu.addAction(t("打开 Nov"))
         act_open.triggered.connect(lambda: self.show_main())
         toggle_action = menu.addAction(t("开启划词弹窗"))

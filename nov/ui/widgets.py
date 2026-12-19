@@ -558,6 +558,7 @@ class SelectBox(QWidget):
 
     def _popup_menu(self) -> None:
         menu = QMenu(self)
+        menu.setStyleSheet(theme.menu_qss())
         menu.setFixedWidth(self.width())
         chosen = None
         for key, label in self._options:
