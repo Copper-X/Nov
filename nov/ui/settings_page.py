@@ -533,7 +533,7 @@ class SettingsPage(QWidget):
         return card
 
     def _build_ai_card(self) -> QFrame:
-        card, layout = self._make_card("ai", "sparkles", t("AI 翻译"), t("可选"), theme.ACCENT)
+        card, layout = self._make_card("ai", "sparkles", t("AI 翻译"), icon_color=theme.ACCENT)
 
         self._sw_ai = ToggleSwitch(False)
         self._sw_ai.toggled.connect(self._on_ai_toggled)
