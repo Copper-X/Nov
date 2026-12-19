@@ -199,6 +199,86 @@ def _ribbon_polygon(center: QPainterPath, width_fn, samples: int = 320) -> QPain
     return poly
 
 
+# 毛笔一笔 N：起笔轻顿 → 提按上行 → 拱顶重顿 → 收细成游丝斜落 → 右下顿笔 → 回旋上行 → 出锋收笔
+_BRAND_POINTS: tuple[tuple[float, float], ...] = (
+    (25.8, 87.0), (21.0, 85.4), (18.8, 71.0), (23.0, 49.0), (30.8, 30.0),
+    (39.6, 20.2), (48.6, 21.8), (50.4, 30.8),
+    (49.2, 44.0), (54.0, 62.0), (64.2, 78.6),
+    (72.2, 82.6), (79.6, 73.2), (79.0, 55.0), (74.0, 39.0), (74.2, 27.0), (81.0, 18.6),
+)
+_BRAND_BRUSH_KEYS: tuple[tuple[float, float], ...] = (
+    (0.0, 0.35), (0.018, 8.8), (0.048, 11.2), (0.12, 9.2), (0.21, 11.6),
+    (0.295, 15.8), (0.345, 12.6), (0.40, 5.0), (0.45, 1.25), (0.535, 1.15),
+    (0.60, 1.9), (0.65, 6.2), (0.695, 14.0), (0.75, 12.2), (0.825, 13.4),
+    (0.895, 10.0), (0.95, 5.2), (0.985, 1.4), (1.0, 0.22),
+)
+
+
+@lru_cache(maxsize=1)
+def _brand_center() -> QPainterPath:
+    return _smooth_curve(list(_BRAND_POINTS))
+
+
+def _brand_width(t: float) -> float:
+    keys = _BRAND_BRUSH_KEYS
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    for i in range(len(keys) - 1):
+        t0, w0 = keys[i]
+        t1, w1 = keys[i + 1]
+        if t0 <= t <= t1:
+            k = _smoothstep(t0, t1, t)
+            return w0 + (w1 - w0) * k
+    return keys[-1][1]
+
+
+@lru_cache(maxsize=1)
+def _brand_ribbon_full() -> QPainterPath:
+    return _ribbon_polygon(_brand_center(), _brand_width, 420)
+
+
+def _brand_ribbon_partial(progress: float, samples: int = 260) -> QPainterPath:
+    """沿毛笔书写路径只生成前 progress (0~1) 段的丝带轮廓。"""
+    p = max(0.0, min(1.0, float(progress)))
+    if p >= 0.999:
+        return _brand_ribbon_full()
+    if p <= 0.001:
+        return QPainterPath()
+    center = _brand_center()
+    count = max(2, int(round(samples * p)))
+    eps = 0.0015
+    left: list[tuple[float, float]] = []
+    right: list[tuple[float, float]] = []
+    for i in range(count + 1):
+        t = p * i / count
+        pt = center.pointAtPercent(t)
+        p0 = center.pointAtPercent(max(0.0, t - eps))
+        p1 = center.pointAtPercent(min(1.0, t + eps))
+        dx, dy = p1.x() - p0.x(), p1.y() - p0.y()
+        length = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / length, dx / length
+        w = max(0.01, _brand_width(t))
+        left.append((pt.x() + nx * w / 2.0, pt.y() + ny * w / 2.0))
+        right.append((pt.x() - nx * w / 2.0, pt.y() - ny * w / 2.0))
+    pts = left + right[::-1]
+    poly = QPainterPath()
+    poly.setFillRule(Qt.FillRule.WindingFill)
+    poly.moveTo(*pts[0])
+    for x, y in pts[1:]:
+        poly.lineTo(x, y)
+    poly.closeSubpath()
+    return poly
+
+
+def _paint_brand_tile(p: QPainter) -> None:
+    # 纯白圆角背景 + 细灰描边（让白色图标在白底界面与托盘上仍有清晰轮廓）
+    p.setPen(QPen(QColor("#D9D9D9"), 1.2))
+    p.setBrush(QColor("#FFFFFF"))
+    p.drawRoundedRect(QRectF(3, 3, 94, 94), 28, 28)
+
+
 @lru_cache(maxsize=64)
 def brand_pixmap(size: int = 64, dpr: float = 2.0) -> QPixmap:
     """Nov 品牌标识（1.14.0 黑白版）：白色圆角背景 + 黑色毛笔一笔 N / 11，去掉右上角星芒。"""
@@ -210,40 +290,8 @@ def brand_pixmap(size: int = 64, dpr: float = 2.0) -> QPixmap:
     p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
     p.scale(physical / 100.0, physical / 100.0)
 
-    # 纯白圆角背景 + 细灰描边（让白色图标在白底界面与托盘上仍有清晰轮廓）
-    p.setPen(QPen(QColor("#D9D9D9"), 1.2))
-    p.setBrush(QColor("#FFFFFF"))
-    p.drawRoundedRect(QRectF(3, 3, 94, 94), 28, 28)
-
-    # 毛笔一笔 N：起笔轻顿 → 提按上行 → 拱顶重顿 → 收细成游丝斜落 → 右下顿笔 → 回旋上行 → 出锋收笔
-    points = [
-        (25.8, 87.0), (21.0, 85.4), (18.8, 71.0), (23.0, 49.0), (30.8, 30.0),
-        (39.6, 20.2), (48.6, 21.8), (50.4, 30.8),
-        (49.2, 44.0), (54.0, 62.0), (64.2, 78.6),
-        (72.2, 82.6), (79.6, 73.2), (79.0, 55.0), (74.0, 39.0), (74.2, 27.0), (81.0, 18.6),
-    ]
-    center = _smooth_curve(points)
-    brush_keys = [
-        (0.0, 0.35), (0.018, 8.8), (0.048, 11.2), (0.12, 9.2), (0.21, 11.6),
-        (0.295, 15.8), (0.345, 12.6), (0.40, 5.0), (0.45, 1.25), (0.535, 1.15),
-        (0.60, 1.9), (0.65, 6.2), (0.695, 14.0), (0.75, 12.2), (0.825, 13.4),
-        (0.895, 10.0), (0.95, 5.2), (0.985, 1.4), (1.0, 0.22),
-    ]
-
-    def _width(t: float) -> float:
-        if t <= brush_keys[0][0]:
-            return brush_keys[0][1]
-        if t >= brush_keys[-1][0]:
-            return brush_keys[-1][1]
-        for i in range(len(brush_keys) - 1):
-            t0, w0 = brush_keys[i]
-            t1, w1 = brush_keys[i + 1]
-            if t0 <= t <= t1:
-                k = _smoothstep(t0, t1, t)
-                return w0 + (w1 - w0) * k
-        return brush_keys[-1][1]
-
-    ribbon = _ribbon_polygon(center, _width, 420)
+    _paint_brand_tile(p)
+    ribbon = _brand_ribbon_full()
     # 极淡的灰影，保留毛笔笔墨的层次感
     p.save()
     p.translate(1.2, 1.8)
@@ -254,6 +302,51 @@ def brand_pixmap(size: int = 64, dpr: float = 2.0) -> QPixmap:
     ink_fill.setColorAt(0.45, QColor("#1B1B1B"))
     ink_fill.setColorAt(1.0, QColor("#050505"))
     p.fillPath(ribbon, ink_fill)
+
+    p.end()
+    pixmap.setDevicePixelRatio(dpr)
+    return pixmap
+
+
+def brand_loader_pixmap(
+    size: int = 72,
+    progress: float = 0.0,
+    dpr: float = 2.0,
+    ink_alpha: float = 1.0,
+) -> QPixmap:
+    """启动加载用品牌标识：沿 N 的书写路径从左下到右上逐渐填充，保留淡灰底稿。"""
+    physical = max(1, int(round(size * dpr)))
+    pixmap = QPixmap(physical, physical)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pixmap)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+    p.scale(physical / 100.0, physical / 100.0)
+
+    _paint_brand_tile(p)
+    # 未填充的 N 轮廓底稿，让加载图标始终可辨认
+    p.fillPath(_brand_ribbon_full(), QColor(20, 20, 20, 26))
+
+    prog = max(0.0, min(1.0, float(progress)))
+    alpha = max(0.0, min(1.0, float(ink_alpha)))
+    if prog > 0.002 and alpha > 0.002:
+        ink = int(round(255 * alpha))
+        part = _brand_ribbon_partial(prog)
+        p.save()
+        p.translate(1.2, 1.8)
+        p.fillPath(part, QColor(0, 0, 0, int(26 * alpha)))
+        p.restore()
+        ink_fill = QLinearGradient(20, 84, 82, 16)
+        ink_fill.setColorAt(0.0, QColor(8, 8, 8, ink))
+        ink_fill.setColorAt(0.45, QColor(27, 27, 27, ink))
+        ink_fill.setColorAt(1.0, QColor(5, 5, 5, ink))
+        p.fillPath(part, ink_fill)
+        # 圆润的笔锋头部，随书写路径前进
+        head = _brand_center().pointAtPercent(prog)
+        radius = max(0.02, _brand_width(prog)) / 2.0
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(14, 14, 14, ink))
+        p.drawEllipse(QPointF(head.x(), head.y()), radius, radius)
 
     p.end()
     pixmap.setDevicePixelRatio(dpr)

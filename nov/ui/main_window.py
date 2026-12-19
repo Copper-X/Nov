@@ -19,15 +19,16 @@ from .. import __version__
 from ..i18n import t
 from ..icons import brand_icon, brand_pixmap
 from .home_page import HomePage
+from .metrics import WINDOW_H, WINDOW_SHADOW, WINDOW_W
 from .settings_page import SettingsPage
 from . import theme
 from .theme import make_font
 from .vocab_page import VocabPage
 from .widgets import NavButton, RoundIconButton, ToastLabel, enable_text_selection
 
-SHADOW = 18
-OUTER_W = 1040
-OUTER_H = 704
+SHADOW = WINDOW_SHADOW
+OUTER_W = WINDOW_W
+OUTER_H = WINDOW_H
 
 
 class TitleBar(QWidget):

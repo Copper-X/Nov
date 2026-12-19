@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import hashlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -145,21 +146,49 @@ def main() -> int:
         return 0
     _ = mutex_handle  # 生命周期内保持互斥体句柄有效
 
+    from nov import __version__
     from nov.config import data_dir
     from nov.icons import brand_icon
-    from nov.ui.theme import apply_theme
+    from nov.ui import theme as ui_theme
+    from nov.ui.splash import StartupSplash
 
     data_path = data_dir()
     _configure_logging(data_path)
     _install_excepthook(data_path)
-    apply_theme(app)
+
+    minimized = any(flag in sys.argv for flag in ("--autostart", "--minimized"))
+    saved_theme = ui_theme.DEFAULT_THEME
+    try:
+        raw_settings = json.loads((data_path / "settings.json").read_text(encoding="utf-8"))
+        if isinstance(raw_settings, dict):
+            saved_theme = ui_theme.normalize_theme(raw_settings.get("theme", saved_theme))
+    except Exception:  # noqa: BLE001
+        pass
+    ui_theme.set_theme(saved_theme)
+    ui_theme.apply_theme(app)
     app.setWindowIcon(brand_icon())
+
+    position: tuple[int, int] | None = None
+    pos_raw = options.get("pos")
+    if pos_raw and "," in pos_raw:
+        try:
+            x_text, y_text = pos_raw.split(",", 1)
+            position = (int(x_text), int(y_text))
+        except ValueError:
+            position = None
+
+    splash: StartupSplash | None = None
+    if not minimized:
+        splash = StartupSplash(saved_theme, __version__)
+        splash.show_centered(position)
 
     from nov.app import AppController
 
     try:
         controller = AppController(app)
     except Exception as exc:  # noqa: BLE001
+        if splash is not None:
+            splash.close_now()
         logging.getLogger("nov").exception("Failed to initialize app")
         QMessageBox.critical(None, "Nov 启动失败", f"启动过程中出现错误：\n{exc}")
         return 1
@@ -199,20 +228,18 @@ def main() -> int:
             controller.main_window.switch_page(max(0, min(page_count - 1, int(page_raw))))
         except ValueError:
             pass
-    pos_raw = options.get("pos")
-    if pos_raw and "," in pos_raw:
-        try:
-            x_text, y_text = pos_raw.split(",", 1)
-            controller.main_window.move(int(x_text), int(y_text))
-            controller.main_window._placed = True
-        except ValueError:
-            pass
+    if position is not None:
+        controller.main_window.move(position[0], position[1])
+        controller.main_window._placed = True
 
-    minimized = any(flag in sys.argv for flag in ("--autostart", "--minimized"))
     controller.start(minimized=minimized)
+    if splash is not None:
+        splash.finish()
     try:
         exit_code = app.exec()
     finally:
+        if splash is not None:
+            splash.close_now()
         controller.cleanup()
         server.close()
     return int(exit_code)
