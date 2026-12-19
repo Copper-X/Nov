@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
-from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QPointF, QRectF, Qt
 from PySide6.QtGui import (
@@ -85,10 +84,6 @@ _ICON_BODIES: dict[str, str] = {
         '<path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>'
         '<path d="M8 16H3v5"/>'
     ),
-    "external": (
-        '<path d="M15 3h6v6"/><path d="M10 14 21 3"/>'
-        '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
-    ),
     "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     "zap": '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
     "cloud_off": (
@@ -101,16 +96,10 @@ _ICON_BODIES: dict[str, str] = {
     "chevron_up": '<path d="m18 15-6-6-6 6"/>',
     "plus": '<path d="M12 5v14"/><path d="M5 12h14"/>',
     "arrow_right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
-    "arrow_left": '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
     "file_text": (
         '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>'
         '<path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/>'
     ),
-    "edit": '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-    "undo": '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
-    "folder": '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-    "play": '<polygon fill="{color}" stroke="{color}" points="6 3 20 12 6 21 6 3"/>',
-    "pause": '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
     "type": '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
     "mouse_pointer": '<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>',
     "layers": (
@@ -123,38 +112,10 @@ _ICON_BODIES: dict[str, str] = {
     "cloud": (
         '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>'
     ),
-    "message": (
-        '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
-    ),
     "mail": (
         '<rect x="2" y="4" width="20" height="16" rx="2"/>'
         '<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>'
     ),
-    "mic": (
-        '<rect x="9" y="2" width="6" height="12" rx="3"/>'
-        '<path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/><path d="M8 22h8"/>'
-    ),
-    "send": '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
-    # 模型厂商标识（用于口语练习回答末尾标注回答模型）
-    "whale": (
-        '<path fill="{color}" stroke="none" d="M2.8 14.1c0-3 2.8-5.5 6.6-5.5 2.9 0 5.2 1.4 6.3 3.5.9-.4 1.8-1.2 2.5-2.3.9 1.5.8 3.3-.1 4.6.7.3 1.5.2 2.3-.3-.2 2.2-1.6 3.9-3.6 4.5-1.1 2.1-3.4 3.4-6.1 3.4C6 22 2.8 19.2 2.8 16z"/>'
-        '<circle cx="7.2" cy="12.4" r="1" fill="#FFFFFF" stroke="none"/>'
-    ),
-    "model_openai": (
-        '<path fill="{color}" stroke="none" d="M12 2.4a9.6 9.6 0 1 0 9.6 9.6h-4A5.6 5.6 0 1 1 12 6.4z"/>'
-        '<circle cx="12" cy="12" r="2.1" fill="{color}" stroke="none"/>'
-    ),
-    "model_claude": '<path d="M12 3.2v17.6"/><path d="m4.5 7.5 15 9"/><path d="m4.5 16.5 15-9"/>',
-    "model_gemini": (
-        '<path fill="{color}" stroke="none" d="M12 2c.7 5.6 4.4 9.3 10 10-5.6.7-9.3 4.4-10 10-.7-5.6-4.4-9.3-10-10 5.6-.7 9.3-4.4 10-10z"/>'
-    ),
-    "model_glm": '<path fill="{color}" stroke="none" d="M4.5 5h15v2.4L9.2 16.6h10.3V19h-15v-2.4l10.3-9.2H4.5z"/>',
-    "model_minimax": (
-        '<path d="M3.5 10v4"/><path d="M7.75 6.5v11"/><path d="M12 3.5v17"/>'
-        '<path d="M16.25 6v12"/><path d="M20.5 9v6"/>'
-    ),
-    "model_qwen": '<path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M12 7.2 16.4 9.7v4.6L12 16.8 7.6 14.3V9.7z"/>',
-    "model_kimi": '<path fill="{color}" stroke="none" d="M20.5 14.2A8.7 8.7 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',
 }
 
 
@@ -167,70 +128,9 @@ def svg_icon(name: str, color: str = "#2B3142", stroke_width: float = 1.8) -> st
     )
 
 
-# 模型厂商官方图标（取自各官网 favicon / 品牌图标，离线打包在 assets/models）
-_MODEL_ICON_ASSETS: dict[str, str] = {
-    "whale": "deepseek.png",
-    "model_glm": "glm.png",
-    "model_minimax": "minimax.png",
-    "model_qwen": "qwen.png",
-    "model_kimi": "kimi.png",
-    "model_claude": "claude.png",
-    "model_gemini": "gemini.svg",
-    "model_openai": "openai.png",
-}
-
-
-def _model_asset_pixmap(name: str, size: int, dpr: float) -> QPixmap | None:
-    filename = _MODEL_ICON_ASSETS.get(name)
-    if not filename:
-        return None
-    try:
-        from .config import project_root
-
-        path = Path(project_root()) / "assets" / "models" / filename
-        if not path.exists():
-            return None
-    except Exception:
-        return None
-    physical = max(1, int(round(size * dpr)))
-    if path.suffix.lower() == ".svg":
-        renderer = QSvgRenderer(str(path))
-        if not renderer.isValid():
-            return None
-        pixmap = QPixmap(physical, physical)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        renderer.render(painter, QRectF(0, 0, physical, physical))
-        painter.end()
-        pixmap.setDevicePixelRatio(dpr)
-        return pixmap
-    source = QPixmap(str(path))
-    if source.isNull():
-        return None
-    scaled = source.scaled(
-        physical,
-        physical,
-        Qt.AspectRatioMode.KeepAspectRatio,
-        Qt.TransformationMode.SmoothTransformation,
-    )
-    pixmap = QPixmap(physical, physical)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-    painter.drawPixmap((physical - scaled.width()) // 2, (physical - scaled.height()) // 2, scaled)
-    painter.end()
-    pixmap.setDevicePixelRatio(dpr)
-    return pixmap
-
-
 @lru_cache(maxsize=512)
 def icon_pixmap(name: str, color: str, size: int = 20, dpr: float = 2.0, stroke_width: float = 1.8) -> QPixmap:
     """渲染高清矢量图标；逻辑尺寸为 size，物理像素按 dpr 放大保证 HiDPI 清晰。"""
-    asset = _model_asset_pixmap(name, size, dpr)
-    if asset is not None:
-        return asset
     physical = max(1, int(round(size * dpr)))
     pixmap = QPixmap(physical, physical)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -248,28 +148,6 @@ def icon(name: str, color: str = "#2B3142", size: int = 20) -> QIcon:
     for scale in (1.0, 1.5, 2.0, 3.0):
         result.addPixmap(icon_pixmap(name, color, size, scale))
     return result
-
-
-def model_brand(model: str = "", base_url: str = "") -> tuple[str, str | None]:
-    """根据模型 ID 或接口地址识别厂商标识，返回 (图标名, 品牌色)；颜色为 None 时跟随主题。"""
-    text = f"{model or ''} {base_url or ''}".lower()
-    if "deepseek" in text:
-        return "whale", "#4D6BFE"
-    if "glm" in text or "zhipu" in text or "bigmodel" in text:
-        return "model_glm", "#3859FF"
-    if "minimax" in text or "abab" in text:
-        return "model_minimax", "#E84C5B"
-    if "qwen" in text or "dashscope" in text or "tongyi" in text or "aliyun" in text:
-        return "model_qwen", "#615CED"
-    if "kimi" in text or "moonshot" in text:
-        return "model_kimi", "#6C5CE7"
-    if "claude" in text or "anthropic" in text:
-        return "model_claude", "#D97757"
-    if "gemini" in text or "generativelanguage" in text or "googleapis" in text:
-        return "model_gemini", "#4285F4"
-    if "gpt" in text or "openai" in text or "azure" in text:
-        return "model_openai", "#10A37F"
-    return "sparkles", None
 
 
 def _smooth_curve(points: list[tuple[float, float]]) -> QPainterPath:

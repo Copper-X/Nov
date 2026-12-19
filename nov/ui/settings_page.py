@@ -795,9 +795,6 @@ class SettingsPage(QWidget):
         profile = next((p for p in profiles if isinstance(p, dict) and p.get("id") == pid), None)
         if profile is None:
             return
-        chat_id = str(cfg.get("chat_profile_id") or "")
-        if not any(isinstance(p, dict) and p.get("id") == chat_id for p in profiles):
-            chat_id = pid
         patch = {
             "saved_models": profiles,
             "ai_profile_id": pid,
@@ -805,9 +802,6 @@ class SettingsPage(QWidget):
             "ai_api_key": profile["api_key"],
             "ai_model": profile["model"],
         }
-        if chat_id != str(cfg.get("chat_profile_id") or ""):
-            patch["chat_profile_id"] = chat_id
-            patch["chat_model"] = profile["model"]
         self._push(patch)
         label = profile_display_label(profile, profiles)
         self._new_base.clear()
@@ -860,9 +854,6 @@ class SettingsPage(QWidget):
         profile = next((p for p in profiles if p.get("id") == pid), None)
         if profile is None:
             return
-        chat_id = str(cfg.get("chat_profile_id") or "")
-        if not any(isinstance(p, dict) and p.get("id") == chat_id for p in profiles):
-            chat_id = pid
         patch = {
             "saved_models": profiles,
             "ai_profile_id": pid,
@@ -870,16 +861,12 @@ class SettingsPage(QWidget):
             "ai_api_key": profile["api_key"],
             "ai_model": profile["model"],
         }
-        if chat_id != str(cfg.get("chat_profile_id") or ""):
-            patch["chat_profile_id"] = chat_id
-            patch["chat_model"] = profile["model"]
         changed = (
             str(cfg.get("ai_profile_id") or "") != pid
             or str(cfg.get("ai_base_url") or "") != profile["base_url"]
             or str(cfg.get("ai_api_key") or "") != profile["api_key"]
             or str(cfg.get("ai_model") or "") != profile["model"]
             or cfg.get("saved_models") != profiles
-            or "chat_profile_id" in patch
         )
         if changed:
             self._push(patch)
@@ -924,7 +911,7 @@ class SettingsPage(QWidget):
                 self._ai_profile_select.setEnabled(False)
             self._ai_profile_delete_btn.setEnabled(bool(profiles))
 
-            # API 配置同时供「AI 翻译」与「口语练习」使用，因此始终允许编辑
+            # API 配置供「AI 翻译」使用，因此始终允许编辑
             for edit, key in ((self._ai_base, "ai_base_url"), (self._ai_key, "ai_api_key"), (self._ai_model, "ai_model")):
                 edit.blockSignals(True)
                 value = str(cfg.get(key) or "")

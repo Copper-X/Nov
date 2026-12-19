@@ -17,7 +17,7 @@
 
 ## 简介
 
-**Nov** 是一款原生 Windows 桌面应用。划选任意窗口中的文字即可呼出弹窗，进行快速翻译、查词与朗读；内置 AI 翻译与对话功能，支持多种界面语言、三套界面主题、本地语音输入与语音播报，并支持基于 GitHub Releases 的自动更新。
+**Nov** 是一款原生 Windows 桌面应用。划选任意窗口中的文字即可呼出弹窗，进行快速翻译、查词与朗读；内置 AI 增强翻译与语音播报，支持多种界面语言、三套界面主题，并支持基于 GitHub Releases 的自动更新。
 
 所有个人数据只保存在本机，不会上传到任何服务器，也不会包含在安装包中。
 
@@ -32,15 +32,9 @@
 - 收录查过的单词，支持词条管理、搜索与导出可读的 HTML 页面
 - 自动保存划选、翻译、查询与朗读历史，支持搜索与按动作筛选
 
-### AI 翻译与对话
-- **AI 增强翻译**：支持 OpenAI 兼容接口（OpenAI、DeepSeek、智谱 GLM、本地 Ollama 等），显示每次 Token 用量
-- **AI 英语对话**：
-  - 先纠正表达错误，再给出自然回答，并附上纠错说明
-  - 支持文字输入与本地语音输入（faster-whisper，首次使用时自动下载模型）
-  - AI 回答可自动语音播报，也可随时暂停、继续或重播
-  - 支持多会话对话记录，可随时编辑或撤回自己发过的消息
-  - 支持通过 `AGENT.md` 自定义对话规则
-  - 模型选择、模型列表刷新与模型删除集中在对话页面中管理
+### AI 增强翻译
+- 支持 OpenAI 兼容接口（OpenAI、DeepSeek、智谱 GLM、本地 Ollama 等）
+- 显示每次 Token 用量
 
 ### 多语言界面
 - 界面语言：简体中文、繁體中文、English、日本語、한국어、Deutsch、Русский、Français
@@ -61,7 +55,7 @@
 5. 安装完成后可以在开始菜单、Windows 搜索以及「设置 → 应用」中找到 Nov。
 6. 卸载：在开始菜单运行「卸载 Nov」，或在 Windows「设置 → 应用」中卸载；卸载时可选择是否保留个人数据。
 
-> 系统要求：Windows 10 / 11（64 位）。划选翻译、AI 翻译、AI 对话、自动更新与在线语音播报需要联网；语音输入首次使用时需要联网下载本地语音识别模型（约 460 MB）。
+> 系统要求：Windows 10 / 11（64 位）。划选翻译、AI 翻译、自动更新与在线语音播报需要联网。
 
 ## 模型配置
 
@@ -80,11 +74,9 @@ Nov 的个人数据全部保存在本机的 `%APPDATA%\Nov` 目录中：
 | `settings.json` | 界面设置、语言、主题、模型与 API Key 配置 |
 | `vocab.json` | 生词本 |
 | `history.json` | 划选与翻译历史 |
-| `chat_history.json` | 对话记录 |
-| `AGENT.md` | 对话个性化规则 |
-| `models/`、`tts_cache/` | 语音识别模型与语音缓存 |
+| `tts_cache/` | 语音播报缓存 |
 
-安装目录仅包含程序文件；发布包不会包含个人配置、生词本、历史记录或对话内容。卸载时可选择是否删除 `%APPDATA%\Nov`。
+安装目录仅包含程序文件；发布包不会包含个人配置、生词本或历史记录。卸载时可选择是否删除 `%APPDATA%\Nov`。
 
 ## 开发与运行
 
@@ -98,7 +90,7 @@ python -m venv .venv
 
 也可以直接双击项目目录中的 `StartNov.bat` 启动；首次运行前可双击 `InstallDeps.bat` 创建虚拟环境并安装依赖。
 
-依赖见 [requirements.txt](requirements.txt)，主要包括 PySide6、faster-whisper、edge-tts、zhconv 等。
+依赖见 [requirements.txt](requirements.txt)，主要包括 PySide6、edge-tts、zhconv 等。
 
 ### 项目结构
 
@@ -107,16 +99,16 @@ Nov/
 ├─ main.py              程序入口
 ├─ nov/                 核心代码
 │  ├─ app.py            应用控制器（主窗口、托盘、弹窗、自动更新调度）
-│  ├─ config.py         设置、模型配置与默认 AGENT.md
+│  ├─ config.py         设置与模型配置
 │  ├─ capture.py        文字捕获
 │  ├─ hooks.py          全局键鼠钩子
 │  ├─ i18n.py           界面多语言
-│  ├─ icons.py          图标与模型品牌图标
+│  ├─ icons.py          图标与应用标识
 │  ├─ languages.py      语言识别与语言列表
-│  ├─ storage.py        生词本、历史、对话记录存储
-│  ├─ services/         翻译、对话、语音输入、语音播报、更新等服务
-│  └─ ui/               主窗口、首页、生词本、对话、设置页、弹窗等界面
-├─ assets/              应用图标与模型图标资源
+│  ├─ storage.py        生词本与历史记录存储
+│  ├─ services/         翻译、语音播报、更新等服务
+│  └─ ui/               主窗口、首页、生词本、设置页、弹窗等界面
+├─ assets/              应用图标资源
 ├─ requirements.txt     Python 依赖
 └─ LICENSE              MIT License
 ```

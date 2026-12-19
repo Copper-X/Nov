@@ -46,7 +46,7 @@ $s.Speak($text)
 class SpeechService(QObject):
     """统一的朗读入口。
 
-    state_changed 取值：stopped / loading / playing / paused / error
+    state_changed 取值：stopped / loading / playing / error
     """
 
     state_changed = Signal(str)
@@ -85,7 +85,7 @@ class SpeechService(QObject):
 
     @property
     def is_active(self) -> bool:
-        return self._state in ("loading", "playing", "paused")
+        return self._state in ("loading", "playing")
 
     def _set_state(self, state: str) -> None:
         if state != self._state:
@@ -127,32 +127,6 @@ class SpeechService(QObject):
         self._stop_internal(emit_stopped=False)
         if was_active:
             self._set_state("stopped")
-
-    def pause(self) -> None:
-        """暂停当前朗读；正在合成时直接取消，离线语音不支持暂停则停止。"""
-        if self._state == "loading":
-            self.stop()
-            return
-        if self._state != "playing":
-            return
-        if self._mode == "edge":
-            try:
-                self.player.pause()
-            except Exception:
-                return
-            self._set_state("paused")
-        else:
-            self.stop()
-
-    def resume(self) -> None:
-        """继续播放已暂停的自然语音。"""
-        if self._state != "paused" or self._mode != "edge":
-            return
-        try:
-            self.player.play()
-        except Exception:
-            return
-        self._set_state("playing")
 
     def shutdown(self) -> None:
         self.stop()

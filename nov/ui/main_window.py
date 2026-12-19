@@ -1,4 +1,4 @@
-"""主窗口：无边框圆角外壳 + 侧边导航（概览 / 生词本 / 口语练习 / 设置）与右键菜单。"""
+"""主窗口：无边框圆角外壳 + 侧边导航（概览 / 生词本 / 设置）与右键菜单。"""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..i18n import t
 from ..icons import brand_icon, brand_pixmap
-from .chat_page import ChatPage
 from .home_page import HomePage
 from .settings_page import SettingsPage
 from . import theme
@@ -124,9 +123,8 @@ class MainWindow(QWidget):
         self._stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
         self._home_page = HomePage(controller, self)
         self._vocab_page = VocabPage(controller, self)
-        self._chat_page = ChatPage(controller, self)
         self._settings_page = SettingsPage(controller, self)
-        self._pages = [self._home_page, self._vocab_page, self._chat_page, self._settings_page]
+        self._pages = [self._home_page, self._vocab_page, self._settings_page]
         for page in self._pages:
             self._stack.addWidget(page)
         right_layout.addWidget(self._stack, 1)
@@ -179,7 +177,7 @@ class MainWindow(QWidget):
         layout.addSpacing(4)
 
         self._nav_buttons: list[NavButton] = []
-        definitions = [("home", t("概览")), ("notebook", t("生词本")), ("message", t("口语练习")), ("settings", t("设置"))]
+        definitions = [("home", t("概览")), ("notebook", t("生词本")), ("settings", t("设置"))]
         for idx, (icon_name, text) in enumerate(definitions):
             button = NavButton(icon_name, text)
             button.clicked.connect(lambda i=idx: self.switch_page(i))
@@ -228,7 +226,7 @@ class MainWindow(QWidget):
         menu.addSeparator()
 
         page_menu = menu.addMenu(t("切换页面"))
-        page_labels = (t("概览"), t("生词本"), t("口语练习"), t("设置"))
+        page_labels = (t("概览"), t("生词本"), t("设置"))
         current_page = self._stack.currentIndex()
         for idx, label in enumerate(page_labels):
             act = page_menu.addAction(label)

@@ -16,15 +16,14 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 from . import __version__ as APP_VERSION
 from .async_utils import AsyncRunner
 from .capture import capture_selected_text
-from .config import DEFAULT_THEME, SettingsStore, apply_autostart, data_dir, ensure_agent_instructions, project_root
+from .config import DEFAULT_THEME, SettingsStore, apply_autostart, data_dir, project_root
 from .hooks import GlobalHookThread
 from .i18n import canonical_ui_language, set_language, t
 from .icons import brand_icon
 from .services import update as update_service
 from .services.translate import TranslationService
 from .services.tts import SpeechService
-from .services.voice import VoiceInputService
-from .storage import ChatHistoryStore, HistoryStore, VocabStore
+from .storage import HistoryStore, VocabStore
 from .ui import theme as ui_theme
 from .ui.main_window import MainWindow
 from .ui.popup import SelectionPopup
@@ -43,15 +42,12 @@ _HOT_RELOAD_MODULES: tuple[str, ...] = (
     "nov.storage",
     "nov.services.usage",
     "nov.services.translate",
-    "nov.services.tutor",
     "nov.services.tts",
-    "nov.services.voice",
     "nov.services.update",
     "nov.ui.theme",
     "nov.ui.widgets",
     "nov.ui.home_page",
     "nov.ui.vocab_page",
-    "nov.ui.chat_page",
     "nov.ui.settings_page",
     "nov.ui.popup",
     "nov.ui.main_window",
@@ -90,24 +86,15 @@ class AppController(QObject):
 
         base = data_dir()
         self.settings = SettingsStore(base / "settings.json", self)
-        ensure_agent_instructions(str(self.settings.get("chat_agent_prompt") or ""))
         self._ui_language = set_language(self.settings.get("ui_language", "zh-CN"))
         self._theme = ui_theme.set_theme(self.settings.get("theme", DEFAULT_THEME))
         ui_theme.apply_theme(app)
         self._ui_rebuild_pending = False
         self.vocab = VocabStore(base / "vocab.json", self)
         self.history = HistoryStore(base / "history.json", self)
-        self.chat_history = ChatHistoryStore(base / "chat_history.json", self)
 
         self.translator = TranslationService(self.settings)
         self.speech = SpeechService(self.settings, base / "tts_cache", self)
-        self.voice_input = VoiceInputService(self)
-        self.chat_messages: list[dict] = []
-        self.chat_session_id = ""
-        active_chat = self.chat_history.active_session()
-        if active_chat:
-            self.chat_messages = list(active_chat.get("messages") or [])
-            self.chat_session_id = str(active_chat.get("id") or "")
 
         self.popup = SelectionPopup(self.settings, self.translator, self.speech, self.vocab)
         self.main_window = MainWindow(self)
@@ -183,10 +170,6 @@ class AppController(QObject):
         except Exception:
             pass
         try:
-            self.voice_input.stop()
-        except Exception:
-            pass
-        try:
             self.speech.shutdown()
         except Exception:
             pass
@@ -223,7 +206,7 @@ class AppController(QObject):
         toggle_action.setChecked(bool(self.settings.get("enabled", True)))
         toggle_action.triggered.connect(self.set_enabled)
         act_settings = menu.addAction(t("设置…"))
-        act_settings.triggered.connect(lambda: self.show_main(3))
+        act_settings.triggered.connect(lambda: self.show_main(2))
         menu.addSeparator()
         act_quit = menu.addAction(t("退出 Nov"))
         act_quit.triggered.connect(self.quit)
@@ -509,10 +492,6 @@ class AppController(QObject):
         self.settings.load()
         self.vocab.load()
         self.history.load()
-        self.chat_history.load()
-        active_chat = self.chat_history.active_session()
-        self.chat_session_id = str(active_chat.get("id") or "") if active_chat else ""
-        self.chat_messages[:] = list(active_chat.get("messages") or []) if active_chat else []
         cfg = self.settings.snapshot()
         self._sync_tray(cfg)
 
@@ -559,21 +538,6 @@ class AppController(QObject):
                 self.settings.changed.connect(self._on_settings_changed)
                 old_settings.deleteLater()
             self._sync_tray(self.settings.snapshot())
-
-        storage_mod = sys.modules.get("nov.storage")
-        if storage_mod is not None and hasattr(storage_mod, "ChatHistoryStore") and not hasattr(self, "chat_history"):
-            try:
-                self.chat_history = storage_mod.ChatHistoryStore(self.settings.path.parent / "chat_history.json", self)
-                active_chat = self.chat_history.active_session()
-                if active_chat:
-                    self.chat_messages[:] = list(active_chat.get("messages") or [])
-                    self.chat_session_id = str(active_chat.get("id") or "")
-                else:
-                    self.chat_session_id = ""
-            except Exception:  # noqa: BLE001
-                log.exception("failed to create chat history store during refresh")
-        if not hasattr(self, "chat_session_id"):
-            self.chat_session_id = ""
 
         # reload 后 app 模块里通过 from ... import 绑定的仍是旧对象，这里重新绑定到新对象
         i18n_mod = sys.modules.get("nov.i18n")
