@@ -77,6 +77,7 @@ def _reload_modules_in_place() -> list[str]:
 
 class AppController(QObject):
     _capture_done = Signal(int, object)
+    update_status_changed = Signal(str, str)
 
     def __init__(self, app: QApplication) -> None:
         super().__init__()
@@ -131,6 +132,8 @@ class AppController(QObject):
         self._ready_installer: Path | None = None
         self._update_temp_dir: Path | None = None
         self._update_prompt_open = False
+        self._update_status_kind = "idle"
+        self._update_status_text = ""
 
     # ------------------------------------------------------------------ lifecycle
     def start(self, minimized: bool = False) -> None:
@@ -334,20 +337,60 @@ class AppController(QObject):
         except Exception:  # noqa: BLE001
             pass
 
+    def update_status_snapshot(self) -> tuple[str, str]:
+        return self._update_status_kind, self._update_status_text
+
+    def _set_update_status(self, kind: str, text: str) -> None:
+        self._update_status_kind = str(kind or "idle")
+        self._update_status_text = str(text or "")
+        try:
+            self.update_status_changed.emit(self._update_status_kind, self._update_status_text)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _set_ready_status(self, version: str) -> None:
+        self._set_update_status("ready", f"{t('发现新版本')} v{version}")
+
     def check_for_updates(self, manual: bool = False) -> None:
         """检查 GitHub Releases 最新版本；有新版时自动后台下载，下载完成后提示一键更新。"""
         if self.is_quitting:
             return
-        if self._update_checking or self._update_downloading:
+        if self._ready_release is not None and self._ready_installer is not None:
+            if self._ready_installer.is_file():
+                if manual:
+                    self._update_manual = True
+                    self._set_ready_status(self._ready_release.version)
+                    QTimer.singleShot(0, self._prompt_install_update)
+                return
+            self._ready_release = None
+            self._ready_installer = None
+        if self._update_downloading:
             if manual:
+                self._update_manual = True
+                version = getattr(self._pending_release, "version", "")
+                if version:
+                    text = t("发现新版本 v{version}，正在后台下载…").format(version=version)
+                    self._set_update_status("downloading", text)
+                else:
+                    text = t("正在检查更新…")
+                    self._set_update_status("checking", text)
+                self._notify_update(text, 2200)
+            return
+        if self._update_checking:
+            if manual:
+                # 复用正在进行中的检查请求，结果返回时按手动检查提示用户
+                self._update_manual = True
+                self._set_update_status("checking", t("正在检查更新…"))
                 self._notify_update(t("正在检查更新…"), 1500)
             return
         if not update_service.is_configured():
             if manual:
+                self._set_update_status("error", t("尚未配置更新地址"))
                 self._notify_update(t("尚未配置更新地址"), 2200)
             return
         self._update_checking = True
         self._update_manual = bool(manual)
+        self._set_update_status("checking", t("正在检查更新…"))
         if manual:
             self._notify_update(t("正在检查更新…"), 1500)
 
@@ -359,24 +402,23 @@ class AppController(QObject):
             if self.is_quitting:
                 return
             if not update_service.is_newer(release.version, str(APP_VERSION)):
+                self._set_update_status("latest", t("已是最新版本"))
                 if self._update_manual:
-                    self._notify_update(t("已是最新版本"), 2000)
+                    self._notify_update(t("已是最新版本"), 2200)
                 return
             self._pending_release = release
-            self._notify_update(
-                t("发现新版本 v{version}，正在后台下载…").format(version=release.version),
-                3000,
-            )
+            text = t("发现新版本 v{version}，正在后台下载…").format(version=release.version)
+            self._set_update_status("downloading", text)
+            self._notify_update(text, 3000)
             self._start_update_download(release, manual=self._update_manual)
 
         def on_err(error) -> None:
             self._update_checking = False
             log.warning("update check failed: %s", error)
+            message = t("检查更新失败：{error}").format(error=str(error)[:80])
+            self._set_update_status("error", message)
             if self._update_manual:
-                self._notify_update(
-                    t("检查更新失败：{error}").format(error=str(error)[:80]),
-                    3200,
-                )
+                self._notify_update(message, 3200)
 
         self._update_runner.submit(work, on_ok, on_err)
 
@@ -397,16 +439,16 @@ class AppController(QObject):
                 return
             self._ready_release = release
             self._ready_installer = Path(installer)
+            self._set_ready_status(release.version)
             QTimer.singleShot(0, self._prompt_install_update)
 
         def on_err(error) -> None:
             self._update_downloading = False
             log.warning("update download failed: %s", error)
+            message = t("下载更新失败：{error}").format(error=str(error)[:80])
+            self._set_update_status("error", message)
             if self._update_manual:
-                self._notify_update(
-                    t("下载更新失败：{error}").format(error=str(error)[:80]),
-                    3200,
-                )
+                self._notify_update(message, 3200)
             update_service.cleanup_old_updates(keep=work_dir)
 
         self._update_runner.submit(work, on_ok, on_err)
@@ -417,11 +459,14 @@ class AppController(QObject):
         if release is None or installer is None or self.is_quitting or self._update_prompt_open:
             return
         if not installer.is_file():
+            self._ready_release = None
+            self._ready_installer = None
             return
         self._update_prompt_open = True
         try:
             if not self.main_window.isVisible():
                 self.show_main()
+            self._set_ready_status(release.version)
             box = QMessageBox(self.main_window)
             box.setWindowTitle(t("发现新版本"))
             box.setIcon(QMessageBox.Icon.Information)
@@ -435,8 +480,8 @@ class AppController(QObject):
             if box.clickedButton() is update_btn:
                 self.apply_pending_update()
             else:
-                self._ready_release = None
-                self._ready_installer = None
+                # 保留已下载的安装包，之后可点击“立即更新”再次选择安装
+                self._set_ready_status(release.version)
         finally:
             self._update_prompt_open = False
 
@@ -451,14 +496,20 @@ class AppController(QObject):
                 QDesktopServices.openUrl(QUrl(release.page_url))
             except Exception:  # noqa: BLE001
                 pass
-            self._notify_update(t("已打开发布页面，请手动下载最新版本。"), 2600)
+            message = t("已打开发布页面，请手动下载最新版本。")
+            self._set_update_status("ready", message)
+            self._notify_update(message, 2600)
             return
-        self._notify_update(t("正在安装更新，Nov 将自动重启…"), 3000)
+        message = t("正在安装更新，Nov 将自动重启…")
+        self._set_update_status("installing", message)
+        self._notify_update(message, 3000)
         try:
             update_service.launch_installer(installer)
         except Exception as exc:  # noqa: BLE001
             log.exception("failed to launch update installer")
-            self._notify_update(t("无法启动更新程序：{error}").format(error=str(exc)[:80]), 3200)
+            error_message = t("无法启动更新程序：{error}").format(error=str(exc)[:80])
+            self._set_update_status("error", error_message)
+            self._notify_update(error_message, 3200)
             return
         QTimer.singleShot(350, self.quit)
 

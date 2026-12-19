@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -100,10 +101,7 @@ def github_api_base() -> str:
     return (os.environ.get("NOV_UPDATE_API_BASE") or GITHUB_API_BASE).rstrip("/")
 
 
-def check_latest_release(repo: str | None = None, timeout: float = 10.0) -> ReleaseInfo:
-    repo = _normalize_repo(repo or "") or update_repo()
-    if not repo:
-        raise UpdateError("尚未配置更新地址")
+def _check_latest_release_api(repo: str, timeout: float) -> ReleaseInfo:
     url = f"{github_api_base()}/repos/{repo}/releases/latest"
     request = urllib.request.Request(
         url,
@@ -159,6 +157,65 @@ def check_latest_release(repo: str | None = None, timeout: float = 10.0) -> Rele
         asset_size=size,
         published_at=str(payload.get("published_at") or ""),
     )
+
+
+def _check_latest_release_page(repo: str, timeout: float) -> ReleaseInfo:
+    """api.github.com 不可达时的备用通道：解析 github.com 最新 Release 重定向到的 tag。"""
+    url = f"https://github.com/{repo}/releases/latest"
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Nov-Updater", "Accept": "text/html"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            final_url = response.geturl()
+    except urllib.error.HTTPError as exc:
+        raise UpdateError(f"更新服务器返回异常（HTTP {exc.code}）") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise UpdateError(f"无法连接更新服务器：{exc}") from exc
+
+    match = re.search(r"/releases/tag/([^/?#]+)", final_url)
+    if not match:
+        raise UpdateError("更新信息格式错误")
+    tag = urllib.parse.unquote(match.group(1)).strip()
+    version_match = _VERSION_RE.search(tag)
+    if not version_match:
+        raise UpdateError("更新信息格式错误")
+    version = f"{int(version_match.group(1))}.{int(version_match.group(2))}.{int(version_match.group(3))}"
+    asset_name = f"Nov-{version}-win64.zip"
+    asset_url = (
+        f"https://github.com/{repo}/releases/download/"
+        f"{urllib.parse.quote(tag)}/{urllib.parse.quote(asset_name)}"
+    )
+    return ReleaseInfo(
+        version=version,
+        tag=tag,
+        title=f"Nov v{version}",
+        notes="",
+        page_url=final_url,
+        asset_name=asset_name,
+        asset_url=asset_url,
+        asset_size=0,
+        published_at="",
+    )
+
+
+def check_latest_release(repo: str | None = None, timeout: float = 10.0) -> ReleaseInfo:
+    repo = _normalize_repo(repo or "") or update_repo()
+    if not repo:
+        raise UpdateError("尚未配置更新地址")
+    timeout = float(timeout)
+    use_page_fallback = github_api_base() == GITHUB_API_BASE
+    api_timeout = min(timeout, 3.5) if use_page_fallback else timeout
+    try:
+        return _check_latest_release_api(repo, api_timeout)
+    except UpdateError as api_error:
+        if not use_page_fallback:
+            raise
+        try:
+            return _check_latest_release_page(repo, max(2.0, min(timeout, 6.0)))
+        except UpdateError:
+            raise api_error
 
 
 def download_release_zip(release: ReleaseInfo, dest_dir: Path, timeout: float = 30.0) -> Path:

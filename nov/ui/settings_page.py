@@ -371,9 +371,73 @@ class SettingsPage(QWidget):
         card, layout = self._make_card("update", "refresh", t("软件更新"))
         self._update_btn = PillButton(t("检查更新"), None, kind="outline", height=32, font_size=12, padding=16)
         self._update_btn.clicked.connect(self._on_check_update)
+
+        row = QWidget()
+        row.setStyleSheet("background: transparent; border: none;")
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 2, 0, 2)
+        h.setSpacing(12)
+        left = QWidget()
+        left.setStyleSheet("background: transparent; border: none;")
+        left.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        lv = QVBoxLayout(left)
+        lv.setContentsMargins(0, 0, 0, 0)
+        lv.setSpacing(2)
+        title_label = QLabel(t("软件更新"))
+        title_label.setStyleSheet(
+            f"color: {theme.STRONG_TEXT}; font-size: 13px; font-weight: 600; background: transparent;"
+        )
         desc = t("当前版本 v{version}。启动时会自动检查更新，并在后台下载新版本。").format(version=__version__)
-        layout.addWidget(self._setting_row(t("软件更新"), desc, self._update_btn))
+        desc_label = QLabel(desc)
+        desc_label.setWordWrap(True)
+        desc_label.setStyleSheet(f"color: {theme.MUTED}; font-size: 11.5px; background: transparent;")
+        self._update_status = QLabel("")
+        self._update_status.setWordWrap(True)
+        self._update_status.setMinimumHeight(18)
+        self._update_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 11.5px; background: transparent;")
+        lv.addWidget(title_label)
+        lv.addWidget(desc_label)
+        lv.addWidget(self._update_status)
+        h.addWidget(left, 1)
+        h.addWidget(self._update_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(row)
+
+        signal = getattr(self._controller, "update_status_changed", None)
+        if signal is not None:
+            try:
+                signal.connect(self._on_update_status)
+            except Exception:  # noqa: BLE001
+                pass
+        snapshot = getattr(self._controller, "update_status_snapshot", None)
+        if callable(snapshot):
+            try:
+                kind, text = snapshot()
+                self._apply_update_status(kind, text)
+            except Exception:  # noqa: BLE001
+                pass
         return card
+
+    def _on_update_status(self, kind: str, text: str) -> None:
+        self._apply_update_status(kind, text)
+
+    def _apply_update_status(self, kind: str, text: str) -> None:
+        colors = {
+            "checking": theme.PRIMARY,
+            "downloading": theme.PRIMARY,
+            "installing": theme.PRIMARY,
+            "latest": theme.GREEN_TEXT,
+            "ready": theme.AMBER_TEXT,
+            "error": theme.RED,
+        }
+        color = colors.get(kind, theme.MUTED)
+        message = str(text or "").strip()
+        self._update_status.setText(f"● {message}" if message else "")
+        self._update_status.setStyleSheet(
+            f"color: {color}; font-size: 11.5px; font-weight: 500; background: transparent;"
+        )
+        busy = kind in ("checking", "downloading", "installing")
+        self._update_btn.setEnabled(not busy)
+        self._update_btn.setText(t("立即更新") if kind == "ready" else t("检查更新"))
 
     def _on_check_update(self) -> None:
         checker = getattr(self._controller, "check_for_updates", None)
