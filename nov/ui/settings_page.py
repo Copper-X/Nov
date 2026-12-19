@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QProgressBar,
     QScrollArea,
     QSizePolicy,
     QSlider,
@@ -395,9 +396,21 @@ class SettingsPage(QWidget):
         self._update_status.setWordWrap(True)
         self._update_status.setMinimumHeight(18)
         self._update_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 11.5px; background: transparent;")
+        self._update_bar = QProgressBar()
+        self._update_bar.setRange(0, 100)
+        self._update_bar.setValue(0)
+        self._update_bar.setTextVisible(False)
+        self._update_bar.setFixedHeight(6)
+        self._update_bar.setVisible(False)
+        self._update_bar.setStyleSheet(
+            f"QProgressBar {{ background-color: {theme.SURFACE_2}; border: 1px solid {theme.BORDER}; "
+            f"border-radius: 3px; }}\n"
+            f"QProgressBar::chunk {{ background-color: {theme.PRIMARY}; border-radius: 3px; }}"
+        )
         lv.addWidget(title_label)
         lv.addWidget(desc_label)
         lv.addWidget(self._update_status)
+        lv.addWidget(self._update_bar)
         h.addWidget(left, 1)
         h.addWidget(self._update_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(row)
@@ -411,16 +424,21 @@ class SettingsPage(QWidget):
         snapshot = getattr(self._controller, "update_status_snapshot", None)
         if callable(snapshot):
             try:
-                kind, text = snapshot()
-                self._apply_update_status(kind, text)
+                state = snapshot()
+                if len(state) >= 3:
+                    kind, text, progress = state[0], state[1], state[2]
+                else:
+                    kind, text = state
+                    progress = None
+                self._apply_update_status(kind, text, progress)
             except Exception:  # noqa: BLE001
                 pass
         return card
 
-    def _on_update_status(self, kind: str, text: str) -> None:
-        self._apply_update_status(kind, text)
+    def _on_update_status(self, kind: str, text: str, progress=None) -> None:
+        self._apply_update_status(kind, text, progress)
 
-    def _apply_update_status(self, kind: str, text: str) -> None:
+    def _apply_update_status(self, kind: str, text: str, progress=None) -> None:
         colors = {
             "checking": theme.PRIMARY,
             "downloading": theme.PRIMARY,
@@ -438,6 +456,17 @@ class SettingsPage(QWidget):
         busy = kind in ("checking", "downloading", "installing")
         self._update_btn.setEnabled(not busy)
         self._update_btn.setText(t("立即更新") if kind == "ready" else t("检查更新"))
+        if kind == "downloading":
+            self._update_bar.setVisible(True)
+            if isinstance(progress, (int, float)) and progress >= 0:
+                self._update_bar.setRange(0, 100)
+                self._update_bar.setValue(max(0, min(100, int(round(float(progress) * 100)))))
+            else:
+                self._update_bar.setRange(0, 0)
+        else:
+            self._update_bar.setVisible(False)
+            self._update_bar.setRange(0, 100)
+            self._update_bar.setValue(0)
 
     def _on_check_update(self) -> None:
         checker = getattr(self._controller, "check_for_updates", None)

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -218,19 +219,50 @@ def check_latest_release(repo: str | None = None, timeout: float = 10.0) -> Rele
             raise api_error
 
 
-def download_release_zip(release: ReleaseInfo, dest_dir: Path, timeout: float = 30.0) -> Path:
+def download_release_zip(
+    release: ReleaseInfo,
+    dest_dir: Path,
+    timeout: float = 30.0,
+    on_progress=None,
+) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
     safe_name = Path(release.asset_name).name or f"Nov-{release.version}-win64.zip"
     target = dest_dir / safe_name
     part = target.with_name(target.name + ".part")
     request = urllib.request.Request(release.asset_url, headers={"User-Agent": "Nov-Updater"})
+    downloaded = 0
+    total = int(release.asset_size or 0)
+    last_emit = 0.0
+
+    def _report(force: bool = False) -> None:
+        nonlocal last_emit
+        if on_progress is None:
+            return
+        now = time.monotonic()
+        if not force and now - last_emit < 0.08:
+            return
+        last_emit = now
+        try:
+            on_progress(downloaded, total)
+        except Exception:  # noqa: BLE001
+            pass
+
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response, open(part, "wb") as handle:
+            if total <= 0:
+                try:
+                    total = int(response.headers.get("Content-Length") or 0)
+                except (TypeError, ValueError):
+                    total = 0
+            _report(True)
             while True:
                 chunk = response.read(256 * 1024)
                 if not chunk:
                     break
                 handle.write(chunk)
+                downloaded += len(chunk)
+                _report()
+            _report(True)
         os.replace(part, target)
     except urllib.error.HTTPError as exc:
         try:
@@ -278,8 +310,8 @@ def extract_update_package(zip_path: Path, dest_dir: Path) -> Path:
     return preferred
 
 
-def download_and_extract(release: ReleaseInfo, work_dir: Path) -> Path:
-    zip_path = download_release_zip(release, work_dir)
+def download_and_extract(release: ReleaseInfo, work_dir: Path, on_progress=None) -> Path:
+    zip_path = download_release_zip(release, work_dir, on_progress=on_progress)
     return extract_update_package(zip_path, work_dir)
 
 

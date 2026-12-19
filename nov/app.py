@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import time
 
 from PySide6.QtCore import QObject, QPoint, QTimer, QUrl, Signal
 from PySide6.QtGui import QCursor, QDesktopServices
@@ -77,7 +78,8 @@ def _reload_modules_in_place() -> list[str]:
 
 class AppController(QObject):
     _capture_done = Signal(int, object)
-    update_status_changed = Signal(str, str)
+    update_status_changed = Signal(str, str, object)
+    _update_progress = Signal(object, object)
 
     def __init__(self, app: QApplication) -> None:
         super().__init__()
@@ -134,6 +136,9 @@ class AppController(QObject):
         self._update_prompt_open = False
         self._update_status_kind = "idle"
         self._update_status_text = ""
+        self._update_status_progress: float | None = None
+        self._last_download_toast_at = 0.0
+        self._update_progress.connect(self._on_update_progress)
 
     # ------------------------------------------------------------------ lifecycle
     def start(self, minimized: bool = False) -> None:
@@ -337,16 +342,29 @@ class AppController(QObject):
         except Exception:  # noqa: BLE001
             pass
 
-    def update_status_snapshot(self) -> tuple[str, str]:
-        return self._update_status_kind, self._update_status_text
+    def update_status_snapshot(self) -> tuple[str, str, float | None]:
+        return self._update_status_kind, self._update_status_text, self._update_status_progress
 
-    def _set_update_status(self, kind: str, text: str) -> None:
+    def _set_update_status(self, kind: str, text: str, progress: float | None = None) -> None:
         self._update_status_kind = str(kind or "idle")
         self._update_status_text = str(text or "")
+        self._update_status_progress = (
+            float(progress) if isinstance(progress, (int, float)) and not isinstance(progress, bool) else None
+        )
         try:
-            self.update_status_changed.emit(self._update_status_kind, self._update_status_text)
+            self.update_status_changed.emit(
+                self._update_status_kind, self._update_status_text, self._update_status_progress
+            )
         except Exception:  # noqa: BLE001
             pass
+
+    def _download_progress_text(self, version: str, progress: float | None) -> str:
+        if isinstance(progress, (int, float)) and progress >= 0:
+            percent = max(0, min(100, int(round(float(progress) * 100))))
+            return t("发现新版本 v{version}，正在下载… {percent}%").format(
+                version=version, percent=percent
+            )
+        return t("发现新版本 v{version}，正在后台下载…").format(version=version)
 
     def _set_ready_status(self, version: str) -> None:
         self._set_update_status("ready", f"{t('发现新版本')} v{version}")
@@ -369,8 +387,10 @@ class AppController(QObject):
                 self._update_manual = True
                 version = getattr(self._pending_release, "version", "")
                 if version:
-                    text = t("发现新版本 v{version}，正在后台下载…").format(version=version)
-                    self._set_update_status("downloading", text)
+                    progress = self._update_status_progress
+                    progress_value = progress if isinstance(progress, (int, float)) else 0.0
+                    text = self._download_progress_text(version, progress_value)
+                    self._set_update_status("downloading", text, progress_value)
                 else:
                     text = t("正在检查更新…")
                     self._set_update_status("checking", text)
@@ -407,8 +427,8 @@ class AppController(QObject):
                     self._notify_update(t("已是最新版本"), 2200)
                 return
             self._pending_release = release
-            text = t("发现新版本 v{version}，正在后台下载…").format(version=release.version)
-            self._set_update_status("downloading", text)
+            text = self._download_progress_text(release.version, 0.0)
+            self._set_update_status("downloading", text, 0.0)
             self._notify_update(text, 3000)
             self._start_update_download(release, manual=self._update_manual)
 
@@ -422,16 +442,51 @@ class AppController(QObject):
 
         self._update_runner.submit(work, on_ok, on_err)
 
+    def _on_update_progress(self, downloaded, total) -> None:
+        if self.is_quitting or not self._update_downloading:
+            return
+        release = self._pending_release
+        version = getattr(release, "version", "")
+        downloaded_bytes = max(0, int(downloaded or 0))
+        total_bytes = int(total or 0)
+        if total_bytes <= 0 and release is not None:
+            total_bytes = int(getattr(release, "asset_size", 0) or 0)
+        if total_bytes > 0:
+            progress = max(0.0, min(1.0, downloaded_bytes / float(total_bytes)))
+            text = self._download_progress_text(version, progress)
+            text = (
+                f"{text} · {downloaded_bytes / (1024 * 1024):.1f} / "
+                f"{total_bytes / (1024 * 1024):.1f} MB"
+            )
+        else:
+            progress = -1.0
+            text = self._download_progress_text(version, -1.0)
+            if downloaded_bytes > 0:
+                text = f"{text} · {downloaded_bytes / (1024 * 1024):.1f} MB"
+        self._set_update_status("downloading", text, progress)
+        now = time.monotonic()
+        if now - self._last_download_toast_at >= 0.8:
+            self._last_download_toast_at = now
+            try:
+                if self.main_window.isVisible():
+                    self.main_window.toast(text, 2000)
+            except Exception:  # noqa: BLE001
+                pass
+
     def _start_update_download(self, release, manual: bool = False) -> None:
         if self._update_downloading:
             return
         self._update_downloading = True
         self._update_manual = bool(manual)
+        self._last_download_toast_at = time.monotonic()
         work_dir = Path(tempfile.mkdtemp(prefix="NovUpdate_"))
         self._update_temp_dir = work_dir
 
+        def report_progress(downloaded_bytes: int, total_bytes: int) -> None:
+            self._update_progress.emit(int(downloaded_bytes), int(total_bytes))
+
         def work() -> Path:
-            return update_service.download_and_extract(release, work_dir)
+            return update_service.download_and_extract(release, work_dir, on_progress=report_progress)
 
         def on_ok(installer) -> None:
             self._update_downloading = False
