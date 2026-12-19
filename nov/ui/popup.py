@@ -849,6 +849,9 @@ class SelectionPopup(QWidget):
         self._history_id = ""
         self._anchor = QPoint(0, 0)
         self._placement = "below"
+        self._manual_pos: QPoint | None = None
+        self._dragging = False
+        self._drag_offset = QPoint(0, 0)
         self._card_h = TOOLBAR_H
         self._expanded = False
         self._visible_flag = False
@@ -912,9 +915,11 @@ class SelectionPopup(QWidget):
         card_layout.setContentsMargins(0, 0, 0, 0)
         card_layout.setSpacing(0)
 
-        # 工具栏
+        # 工具栏（空白处按住可拖动整个弹窗）
         self._toolbar = QWidget()
         self._toolbar.setFixedHeight(TOOLBAR_H)
+        self._toolbar.setCursor(Qt.CursorShape.OpenHandCursor)
+        self._toolbar.setToolTip(t("拖动可移动弹窗"))
         tb = QHBoxLayout(self._toolbar)
         tb.setContentsMargins(14, 8, 12, 8)
         tb.setSpacing(2)
@@ -922,11 +927,13 @@ class SelectionPopup(QWidget):
         self._brand.setFixedSize(30, 30)
         self._brand.setPixmap(brand_pixmap(30, 2.0))
         self._brand.setStyleSheet("background: transparent; border: none;")
+        self._brand.setCursor(Qt.CursorShape.OpenHandCursor)
         tb.addWidget(self._brand)
         tb.addSpacing(2)
         brand_divider = QFrame()
         brand_divider.setFixedSize(1, 22)
         brand_divider.setStyleSheet(f"background-color: {theme.POPUP_BRAND_DIVIDER}; border: none;")
+        brand_divider.setCursor(Qt.CursorShape.OpenHandCursor)
         tb.addWidget(brand_divider)
         tb.addSpacing(4)
 
@@ -1021,6 +1028,52 @@ class SelectionPopup(QWidget):
         screen = QGuiApplication.screenAt(self._anchor) or QGuiApplication.primaryScreen()
         return screen.availableGeometry()
 
+    def _card_screen_area(self, card_pos: QPoint):
+        """卡片所在屏幕的可用区域（以卡片顶部为参考，避免跨屏拖动时取错屏幕）。"""
+        probe = QPoint(card_pos.x() + CARD_W // 2, card_pos.y() + 16)
+        screen = (
+            QGuiApplication.screenAt(probe)
+            or QGuiApplication.screenAt(card_pos)
+            or QGuiApplication.primaryScreen()
+        )
+        return screen.availableGeometry()
+
+    def _clamp_card_pos(self, card_x: int, card_y: int, card_h: int, area) -> tuple[int, int]:
+        if CARD_W <= area.width() - 16:
+            card_x = max(area.left() + 8, min(card_x, area.right() - 8 - CARD_W))
+        if card_h > area.height() - 16:
+            card_y = area.top() + 8
+        else:
+            card_y = max(area.top() + 8, min(card_y, area.bottom() - 8 - card_h))
+        return card_x, card_y
+
+    # ------------------------------------------------------------------ drag to move
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._dragging = True
+            self._drag_offset = event.globalPosition().toPoint() - self.pos()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if self._dragging and event.buttons() & Qt.MouseButton.LeftButton:
+            target = event.globalPosition().toPoint() - self._drag_offset
+            if target != self.pos():
+                self.move(target)
+                # 拖动过程中同步记录手动位置，避免异步结果刷新布局时弹窗跳回锚点
+                self._manual_pos = self.pos() + QPoint(SHADOW_MARGIN, SHADOW_MARGIN)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self._dragging:
+            self._dragging = False
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
     def _apply_layout(self, initial: bool = False, deferred: bool = False) -> None:
         if self._expanded and self._view is not None:
             self._content_host.setVisible(True)
@@ -1040,33 +1093,39 @@ class SelectionPopup(QWidget):
         card_h = max(TOOLBAR_H, int(self._card.sizeHint().height()))
         self._card_h = card_h
 
-        area = self._screen_area()
-        gap = 14
-        space_below = area.bottom() - 8 - (self._anchor.y() + gap)
-        space_above = (self._anchor.y() - gap) - (area.top() + 8)
-        if initial:
-            self._placement = "below" if (card_h <= space_below or space_below >= space_above) else "above"
+        if self._manual_pos is not None:
+            # 用户已拖动弹窗：保持手动放置的位置，仅在超出屏幕时收回可见范围
+            area = self._card_screen_area(self._manual_pos)
+            card_x, card_y = self._clamp_card_pos(self._manual_pos.x(), self._manual_pos.y(), card_h, area)
+            self._manual_pos = QPoint(int(card_x), int(card_y))
         else:
-            if self._placement == "below" and card_h > space_below:
-                if card_h <= space_above or space_above > space_below:
-                    self._placement = "above"
-            elif self._placement == "above" and card_h > space_above:
-                if card_h <= space_below or space_below > space_above:
-                    self._placement = "below"
+            area = self._screen_area()
+            gap = 14
+            space_below = area.bottom() - 8 - (self._anchor.y() + gap)
+            space_above = (self._anchor.y() - gap) - (area.top() + 8)
+            if initial:
+                self._placement = "below" if (card_h <= space_below or space_below >= space_above) else "above"
+            else:
+                if self._placement == "below" and card_h > space_below:
+                    if card_h <= space_above or space_above > space_below:
+                        self._placement = "above"
+                elif self._placement == "above" and card_h > space_above:
+                    if card_h <= space_below or space_below > space_above:
+                        self._placement = "below"
 
-        if self._placement == "above":
-            card_y = self._anchor.y() - gap - card_h
-        else:
-            card_y = self._anchor.y() + gap
-        card_x = self._anchor.x() + 12
-        if card_x + CARD_W > area.right() - 8:
-            card_x = area.right() - CARD_W - 8
-        if card_x < area.left() + 8:
-            card_x = area.left() + 8
-        if card_h > area.height() - 16:
-            card_y = area.top() + 8
-        else:
-            card_y = max(area.top() + 8, min(card_y, area.bottom() - 8 - card_h))
+            if self._placement == "above":
+                card_y = self._anchor.y() - gap - card_h
+            else:
+                card_y = self._anchor.y() + gap
+            card_x = self._anchor.x() + 12
+            if card_x + CARD_W > area.right() - 8:
+                card_x = area.right() - CARD_W - 8
+            if card_x < area.left() + 8:
+                card_x = area.left() + 8
+            if card_h > area.height() - 16:
+                card_y = area.top() + 8
+            else:
+                card_y = max(area.top() + 8, min(card_y, area.bottom() - 8 - card_h))
 
         outer_w = CARD_W + 2 * SHADOW_MARGIN
         outer_h = card_h + 2 * SHADOW_MARGIN
@@ -1166,6 +1225,8 @@ class SelectionPopup(QWidget):
         self._translate_target = None
         self._anchor = QPoint(int(anchor.x()), int(anchor.y()))
         self._placement = "below"
+        self._manual_pos = None
+        self._dragging = False
         self._toast.hide()
         self._set_content(None, None)
         self._set_read_button(False)
@@ -1184,6 +1245,8 @@ class SelectionPopup(QWidget):
         self._content_token += 1
         self._visible_flag = False
         self._expanded = False
+        self._manual_pos = None
+        self._dragging = False
         self._toast.hide()
         self.hide()
 

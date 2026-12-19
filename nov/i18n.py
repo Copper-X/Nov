@@ -379,6 +379,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}": "Current rule: other languages → {first}; {first} → {second}",
         "选择目标语言": "Target language",
         "点击切换目标语言": "Click to change the target language",
+        "拖动可移动弹窗": "Drag to move the popup",
     },
     # ------------------------------------------------------------------ 日本語
     "ja": {
@@ -671,6 +672,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}": "現在のルール：他の言語 → {first}、{first} → {second}",
         "选择目标语言": "翻訳先の言語",
         "点击切换目标语言": "クリックして翻訳先の言語を変更",
+        "拖动可移动弹窗": "ドラッグでポップアップを移動",
     },
     # ------------------------------------------------------------------ 한국어
     "ko": {
@@ -963,6 +965,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}": "현재 규칙: 다른 언어 → {first}, {first} → {second}",
         "选择目标语言": "번역 대상 언어",
         "点击切换目标语言": "클릭하여 번역 대상 언어 변경",
+        "拖动可移动弹窗": "드래그하여 팝업 이동",
     },
     # ------------------------------------------------------------------ Deutsch
     "de": {
@@ -1255,6 +1258,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}": "Aktuelle Regel: andere Sprachen → {first}; {first} → {second}",
         "选择目标语言": "Zielsprache",
         "点击切换目标语言": "Klicken, um die Zielsprache zu ändern",
+        "拖动可移动弹窗": "Ziehen, um das Popup zu verschieben",
     },
     # ------------------------------------------------------------------ Русский
     "ru": {
@@ -1547,6 +1551,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}": "Текущее правило: другие языки → {first}; {first} → {second}",
         "选择目标语言": "Язык перевода",
         "点击切换目标语言": "Нажмите, чтобы изменить язык перевода",
+        "拖动可移动弹窗": "Перетащите, чтобы переместить окно",
     },
     # ------------------------------------------------------------------ Français
     "fr": {
@@ -1839,6 +1844,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}": "Règle actuelle : autres langues → {first} ; {first} → {second}",
         "选择目标语言": "Langue cible",
         "点击切换目标语言": "Cliquez pour changer la langue cible",
+        "拖动可移动弹窗": "Faites glisser pour déplacer la fenêtre",
     },
 }
 
