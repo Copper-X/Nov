@@ -1,0 +1,707 @@
+"""应用控制器：串联全局钩子、划词捕获、悬浮弹窗、主窗口、系统托盘与各项服务。"""
+
+from __future__ import annotations
+
+import importlib
+import logging
+from pathlib import Path
+import sys
+import tempfile
+import threading
+
+from PySide6.QtCore import QObject, QPoint, QTimer, QUrl, Signal
+from PySide6.QtGui import QCursor, QDesktopServices
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
+
+from . import __version__ as APP_VERSION
+from .async_utils import AsyncRunner
+from .capture import capture_selected_text
+from .config import DEFAULT_THEME, SettingsStore, apply_autostart, data_dir, ensure_agent_instructions, project_root
+from .hooks import GlobalHookThread
+from .i18n import canonical_ui_language, set_language, t
+from .icons import brand_icon
+from .services import update as update_service
+from .services.translate import TranslationService
+from .services.tts import SpeechService
+from .services.voice import VoiceInputService
+from .storage import ChatHistoryStore, HistoryStore, VocabStore
+from .ui import theme as ui_theme
+from .ui.main_window import MainWindow
+from .ui.popup import SelectionPopup
+
+log = logging.getLogger(__name__)
+
+CAPTURE_DELAY_MS = 65
+
+# 「刷新界面」时原地重载的模块（按依赖顺序，从底层到界面层）
+_HOT_RELOAD_MODULES: tuple[str, ...] = (
+    "nov",
+    "nov.languages",
+    "nov.i18n",
+    "nov.config",
+    "nov.icons",
+    "nov.storage",
+    "nov.services.usage",
+    "nov.services.translate",
+    "nov.services.tutor",
+    "nov.services.tts",
+    "nov.services.voice",
+    "nov.services.update",
+    "nov.ui.theme",
+    "nov.ui.widgets",
+    "nov.ui.home_page",
+    "nov.ui.vocab_page",
+    "nov.ui.chat_page",
+    "nov.ui.settings_page",
+    "nov.ui.popup",
+    "nov.ui.main_window",
+)
+
+
+def _reload_modules_in_place() -> list[str]:
+    """重新加载界面相关的 Python 模块，使最新磁盘代码生效；返回出错的模块名列表。"""
+    importlib.invalidate_caches()
+    failed: list[str] = []
+    for name in _HOT_RELOAD_MODULES:
+        module = sys.modules.get(name)
+        if module is None:
+            try:
+                importlib.import_module(name)
+            except Exception:  # noqa: BLE001
+                log.exception("failed to import %s during refresh", name)
+                failed.append(name)
+            continue
+        try:
+            importlib.reload(module)
+        except Exception:  # noqa: BLE001
+            log.exception("failed to reload %s during refresh", name)
+            failed.append(name)
+    return failed
+
+
+class AppController(QObject):
+    _capture_done = Signal(int, object)
+
+    def __init__(self, app: QApplication) -> None:
+        super().__init__()
+        self.app = app
+        self.is_quitting = False
+        self.hook_error = ""
+
+        base = data_dir()
+        self.settings = SettingsStore(base / "settings.json", self)
+        ensure_agent_instructions(str(self.settings.get("chat_agent_prompt") or ""))
+        self._ui_language = set_language(self.settings.get("ui_language", "zh-CN"))
+        self._theme = ui_theme.set_theme(self.settings.get("theme", DEFAULT_THEME))
+        ui_theme.apply_theme(app)
+        self._ui_rebuild_pending = False
+        self.vocab = VocabStore(base / "vocab.json", self)
+        self.history = HistoryStore(base / "history.json", self)
+        self.chat_history = ChatHistoryStore(base / "chat_history.json", self)
+
+        self.translator = TranslationService(self.settings)
+        self.speech = SpeechService(self.settings, base / "tts_cache", self)
+        self.voice_input = VoiceInputService(self)
+        self.chat_messages: list[dict] = []
+        self.chat_session_id = ""
+        active_chat = self.chat_history.active_session()
+        if active_chat:
+            self.chat_messages = list(active_chat.get("messages") or [])
+            self.chat_session_id = str(active_chat.get("id") or "")
+
+        self.popup = SelectionPopup(self.settings, self.translator, self.speech, self.vocab)
+        self.main_window = MainWindow(self)
+        self._tray: QSystemTrayIcon | None = None
+        self._tray_menu: QMenu | None = None
+        self._tray_toggle_action = None
+        self._tray_activated_handler = None
+        self._tray_hint_shown = False
+
+        self.hooks = GlobalHookThread(self)
+        self.hooks.set_popup_hwnd(self.popup.native_hwnd())
+        self.hooks.drag_selected.connect(self._on_drag_selected)
+        self.hooks.mouse_down.connect(self._on_global_mouse_down)
+        self.hooks.escape_pressed.connect(self._on_escape_pressed)
+        self.hooks.outside_activity.connect(self._on_outside_activity)
+        self.hooks.hook_failed.connect(self._on_hook_failed)
+
+        self._capture_done.connect(self._on_capture_done)
+        self.popup.activity.connect(self._on_popup_activity)
+        self.popup.language_detected.connect(self._on_popup_language)
+        self.settings.changed.connect(self._on_settings_changed)
+
+        self._capture_generation = 0
+        self._pending_anchor = QPoint(0, 0)
+        self._started = False
+
+        # 自动更新状态
+        self._update_runner = AsyncRunner(self)
+        self._update_checking = False
+        self._update_downloading = False
+        self._update_manual = False
+        self._pending_release = None
+        self._ready_release = None
+        self._ready_installer: Path | None = None
+        self._update_temp_dir: Path | None = None
+        self._update_prompt_open = False
+
+    # ------------------------------------------------------------------ lifecycle
+    def start(self, minimized: bool = False) -> None:
+        if self._started:
+            return
+        self._started = True
+        self._setup_tray()
+        self.hooks.start()
+        threading.Thread(
+            target=update_service.cleanup_old_updates,
+            name="nov-update-cleanup",
+            daemon=True,
+        ).start()
+        if update_service.can_self_update() and update_service.is_configured():
+            QTimer.singleShot(3000, lambda: self.check_for_updates(manual=False))
+        if minimized and self._tray is not None:
+            QTimer.singleShot(700, self._notify_background_running)
+        else:
+            QTimer.singleShot(0, self.main_window.show_window)
+
+    def _notify_background_running(self) -> None:
+        if self._tray is not None and not self.is_quitting:
+            self._tray.showMessage(
+                t("Nov 正在后台运行"),
+                t("在任意应用中拖选文字，即可弹出翻译、查阅、朗读等工具。"),
+                brand_icon(),
+                4000,
+            )
+
+    def cleanup(self) -> None:
+        try:
+            if self.hooks.isRunning():
+                self.hooks.stop_hook()
+                if not self.hooks.wait(1500):
+                    self.hooks.terminate()
+                    self.hooks.wait(500)
+        except Exception:
+            pass
+        try:
+            self.voice_input.stop()
+        except Exception:
+            pass
+        try:
+            self.speech.shutdown()
+        except Exception:
+            pass
+        if self._tray is not None:
+            try:
+                self._tray.hide()
+            except Exception:
+                pass
+        try:
+            self.popup.hide()
+            self.main_window.hide()
+        except Exception:
+            pass
+
+    def quit(self) -> None:
+        if self.is_quitting:
+            return
+        self.is_quitting = True
+        self._capture_generation += 1
+        try:
+            self.popup.dismiss()
+        except Exception:
+            pass
+        self.cleanup()
+        self.app.quit()
+
+    # ------------------------------------------------------------------ tray
+    def _make_tray_menu(self) -> tuple[QMenu, object]:
+        menu = QMenu()
+        act_open = menu.addAction(t("打开 Nov"))
+        act_open.triggered.connect(lambda: self.show_main())
+        toggle_action = menu.addAction(t("开启划词弹窗"))
+        toggle_action.setCheckable(True)
+        toggle_action.setChecked(bool(self.settings.get("enabled", True)))
+        toggle_action.triggered.connect(self.set_enabled)
+        act_settings = menu.addAction(t("设置…"))
+        act_settings.triggered.connect(lambda: self.show_main(3))
+        menu.addSeparator()
+        act_quit = menu.addAction(t("退出 Nov"))
+        act_quit.triggered.connect(self.quit)
+        return menu, toggle_action
+
+    def _setup_tray(self) -> None:
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        tray = QSystemTrayIcon(brand_icon(), self)
+        tray.setToolTip("Nov")
+        menu, toggle_action = self._make_tray_menu()
+        tray.setContextMenu(menu)
+
+        self._tray_activated_handler = self._on_tray_activated
+        tray.activated.connect(self._tray_activated_handler)
+        tray.show()
+        self._tray = tray
+        self._tray_menu = menu
+        self._tray_toggle_action = toggle_action
+
+    def _rebuild_tray_menu(self) -> None:
+        if self._tray is None:
+            return
+        old_menu = self._tray_menu
+        menu, toggle_action = self._make_tray_menu()
+        self._tray.setToolTip("Nov")
+        self._tray.setContextMenu(menu)
+        self._tray_menu = menu
+        self._tray_toggle_action = toggle_action
+        if old_menu is not None:
+            old_menu.deleteLater()
+
+    def _sync_tray(self, cfg: dict) -> None:
+        if self._tray_toggle_action is not None:
+            self._tray_toggle_action.setChecked(bool(cfg.get("enabled", True)))
+
+    def _on_settings_changed(self, cfg: dict) -> None:
+        self._sync_tray(cfg)
+        changed = False
+        language = canonical_ui_language(cfg.get("ui_language"))
+        if language != self._ui_language:
+            self._ui_language = set_language(language)
+            changed = True
+        theme_code = str(cfg.get("theme") or DEFAULT_THEME)
+        if theme_code != self._theme:
+            self._theme = ui_theme.set_theme(theme_code)
+            ui_theme.apply_theme(self.app)
+            changed = True
+        if changed and not self._ui_rebuild_pending:
+            self._ui_rebuild_pending = True
+            QTimer.singleShot(0, self._rebuild_ui)
+
+    def _rebuild_ui(self, notify: str = "") -> None:
+        """界面语言或主题切换后重建弹窗、主窗口与托盘菜单，保留窗口位置与当前页面。"""
+        self._ui_rebuild_pending = False
+        if self.is_quitting:
+            return
+        old_popup = self.popup
+        old_window = self.main_window
+        was_visible = old_window.isVisible()
+        old_pos = old_window.pos()
+        was_placed = bool(getattr(old_window, "_placed", False))
+        page_index = old_window._stack.currentIndex()
+
+        try:
+            old_popup.dismiss()
+        except Exception:
+            pass
+        old_popup.hide()
+
+        popup = SelectionPopup(self.settings, self.translator, self.speech, self.vocab)
+        popup.activity.connect(self._on_popup_activity)
+        popup.language_detected.connect(self._on_popup_language)
+        self.popup = popup
+        self.hooks.set_popup_hwnd(popup.native_hwnd())
+
+        window = MainWindow(self)
+        if was_placed:
+            window.move(old_pos)
+            window._placed = True
+        window.switch_page(max(0, min(len(window._pages) - 1, page_index)))
+        self.main_window = window
+        if was_visible:
+            # 先显示新窗口再隐藏旧窗口：同位置无缝替换，界面不会出现消失再出现
+            window.show_window()
+        self._rebuild_tray_menu()
+        old_window.hide()
+
+        old_popup.deleteLater()
+        old_window.deleteLater()
+        if notify and was_visible:
+            window.toast(notify)
+
+    def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.show_main()
+
+    def on_main_window_hidden(self) -> None:
+        if self._tray is None:
+            self.quit()
+            return
+        if not self._tray_hint_shown:
+            self._tray_hint_shown = True
+            self._tray.showMessage(
+                t("Nov 已最小化到系统托盘"),
+                t("划词功能仍在后台运行。右键托盘图标可退出，左键单击可重新打开主界面。"),
+                brand_icon(),
+                3500,
+            )
+
+    def show_main(self, page: int | None = None) -> None:
+        if self.is_quitting:
+            return
+        if page is not None:
+            self.main_window.switch_page(page)
+        self.main_window.show_window()
+
+    # ------------------------------------------------------------------ auto update
+    def _notify_update(self, text: str, duration: int = 2500) -> None:
+        try:
+            if self.main_window.isVisible():
+                self.main_window.toast(text, duration)
+            elif self._tray is not None:
+                self._tray.showMessage("Nov", text, brand_icon(), duration)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def check_for_updates(self, manual: bool = False) -> None:
+        """检查 GitHub Releases 最新版本；有新版时自动后台下载，下载完成后提示一键更新。"""
+        if self.is_quitting:
+            return
+        if self._update_checking or self._update_downloading:
+            if manual:
+                self._notify_update(t("正在检查更新…"), 1500)
+            return
+        if not update_service.is_configured():
+            if manual:
+                self._notify_update(t("尚未配置更新地址"), 2200)
+            return
+        self._update_checking = True
+        self._update_manual = bool(manual)
+        if manual:
+            self._notify_update(t("正在检查更新…"), 1500)
+
+        def work():
+            return update_service.check_latest_release()
+
+        def on_ok(release) -> None:
+            self._update_checking = False
+            if self.is_quitting:
+                return
+            if not update_service.is_newer(release.version, str(APP_VERSION)):
+                if self._update_manual:
+                    self._notify_update(t("已是最新版本"), 2000)
+                return
+            self._pending_release = release
+            self._notify_update(
+                t("发现新版本 v{version}，正在后台下载…").format(version=release.version),
+                3000,
+            )
+            self._start_update_download(release, manual=self._update_manual)
+
+        def on_err(error) -> None:
+            self._update_checking = False
+            log.warning("update check failed: %s", error)
+            if self._update_manual:
+                self._notify_update(
+                    t("检查更新失败：{error}").format(error=str(error)[:80]),
+                    3200,
+                )
+
+        self._update_runner.submit(work, on_ok, on_err)
+
+    def _start_update_download(self, release, manual: bool = False) -> None:
+        if self._update_downloading:
+            return
+        self._update_downloading = True
+        self._update_manual = bool(manual)
+        work_dir = Path(tempfile.mkdtemp(prefix="NovUpdate_"))
+        self._update_temp_dir = work_dir
+
+        def work() -> Path:
+            return update_service.download_and_extract(release, work_dir)
+
+        def on_ok(installer) -> None:
+            self._update_downloading = False
+            if self.is_quitting:
+                return
+            self._ready_release = release
+            self._ready_installer = Path(installer)
+            QTimer.singleShot(0, self._prompt_install_update)
+
+        def on_err(error) -> None:
+            self._update_downloading = False
+            log.warning("update download failed: %s", error)
+            if self._update_manual:
+                self._notify_update(
+                    t("下载更新失败：{error}").format(error=str(error)[:80]),
+                    3200,
+                )
+            update_service.cleanup_old_updates(keep=work_dir)
+
+        self._update_runner.submit(work, on_ok, on_err)
+
+    def _prompt_install_update(self) -> None:
+        release = self._ready_release
+        installer = self._ready_installer
+        if release is None or installer is None or self.is_quitting or self._update_prompt_open:
+            return
+        if not installer.is_file():
+            return
+        self._update_prompt_open = True
+        try:
+            if not self.main_window.isVisible():
+                self.show_main()
+            box = QMessageBox(self.main_window)
+            box.setWindowTitle(t("发现新版本"))
+            box.setIcon(QMessageBox.Icon.Information)
+            box.setText(
+                t("新版本 v{version} 已下载完成，是否立即更新并重启 Nov？").format(version=release.version)
+            )
+            update_btn = box.addButton(t("立即更新"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(t("稍后"), QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(update_btn)
+            box.exec()
+            if box.clickedButton() is update_btn:
+                self.apply_pending_update()
+            else:
+                self._ready_release = None
+                self._ready_installer = None
+        finally:
+            self._update_prompt_open = False
+
+    def apply_pending_update(self) -> None:
+        """调用新版安装程序静默覆盖升级并自动重启 Nov。"""
+        release = self._ready_release
+        installer = self._ready_installer
+        if release is None or installer is None:
+            return
+        if not update_service.can_self_update():
+            try:
+                QDesktopServices.openUrl(QUrl(release.page_url))
+            except Exception:  # noqa: BLE001
+                pass
+            self._notify_update(t("已打开发布页面，请手动下载最新版本。"), 2600)
+            return
+        self._notify_update(t("正在安装更新，Nov 将自动重启…"), 3000)
+        try:
+            update_service.launch_installer(installer)
+        except Exception as exc:  # noqa: BLE001
+            log.exception("failed to launch update installer")
+            self._notify_update(t("无法启动更新程序：{error}").format(error=str(exc)[:80]), 3200)
+            return
+        QTimer.singleShot(350, self.quit)
+
+    # ------------------------------------------------------------------ settings actions
+    def update_settings(self, patch: dict) -> dict:
+        return self.settings.update(patch)
+
+    def set_theme(self, code: str) -> None:
+        """切换界面主题（light / night / warm），主窗口与划词弹窗同步生效。"""
+        code = str(code or DEFAULT_THEME)
+        if code == self._theme and self.settings.get("theme") == code:
+            return
+        self.settings.update({"theme": code})
+
+    def set_enabled(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        self.settings.update({"enabled": enabled})
+        if not enabled:
+            self._capture_generation += 1
+            self.popup.dismiss()
+
+    def set_autostart(self, enabled: bool) -> tuple[bool, str]:
+        ok, error = apply_autostart(bool(enabled))
+        if ok:
+            self.settings.update({"autostart": bool(enabled)})
+        return ok, error
+
+    # ------------------------------------------------------------------ refresh / reload
+    def reload_data(self) -> None:
+        """从磁盘重新读取设置、生词本与历史记录，并按最新配置刷新界面。"""
+        self.settings.load()
+        self.vocab.load()
+        self.history.load()
+        self.chat_history.load()
+        active_chat = self.chat_history.active_session()
+        self.chat_session_id = str(active_chat.get("id") or "") if active_chat else ""
+        self.chat_messages[:] = list(active_chat.get("messages") or []) if active_chat else []
+        cfg = self.settings.snapshot()
+        self._sync_tray(cfg)
+
+        language = canonical_ui_language(cfg.get("ui_language"))
+        if language != self._ui_language:
+            self._ui_language = set_language(language)
+        theme_code = str(cfg.get("theme") or DEFAULT_THEME)
+        if theme_code != self._theme:
+            self._theme = ui_theme.set_theme(theme_code)
+            ui_theme.apply_theme(self.app)
+        if not cfg.get("enabled", True):
+            self._capture_generation += 1
+            self.popup.dismiss()
+        if not self._ui_rebuild_pending:
+            self._ui_rebuild_pending = True
+            QTimer.singleShot(0, lambda: self._rebuild_ui(t("已重新加载数据")))
+
+    def refresh_ui(self) -> None:
+        """刷新界面：原地重载最新代码并重建主窗口与弹窗，界面不消失、不重启进程。"""
+        if self.is_quitting:
+            return
+        cfg = self.settings.snapshot()
+        ui_language = canonical_ui_language(cfg.get("ui_language"))
+        theme_code = str(cfg.get("theme") or DEFAULT_THEME)
+
+        failed = _reload_modules_in_place()
+
+        # 配置模块可能新增设置项：用重载后的 SettingsStore 重新读取磁盘配置，
+        # 避免旧校验逻辑丢弃新字段（如已保存模型列表），同时保留用户现有设置。
+        config_mod = sys.modules.get("nov.config")
+        if config_mod is not None and hasattr(config_mod, "SettingsStore"):
+            old_settings = self.settings
+            try:
+                old_settings.changed.disconnect(self._on_settings_changed)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                new_settings = config_mod.SettingsStore(old_settings.path, self)
+            except Exception:  # noqa: BLE001
+                log.exception("failed to recreate settings store during refresh")
+                new_settings = old_settings
+            if new_settings is not old_settings:
+                self.settings = new_settings
+                self.settings.changed.connect(self._on_settings_changed)
+                old_settings.deleteLater()
+            self._sync_tray(self.settings.snapshot())
+
+        storage_mod = sys.modules.get("nov.storage")
+        if storage_mod is not None and hasattr(storage_mod, "ChatHistoryStore") and not hasattr(self, "chat_history"):
+            try:
+                self.chat_history = storage_mod.ChatHistoryStore(self.settings.path.parent / "chat_history.json", self)
+                active_chat = self.chat_history.active_session()
+                if active_chat:
+                    self.chat_messages[:] = list(active_chat.get("messages") or [])
+                    self.chat_session_id = str(active_chat.get("id") or "")
+                else:
+                    self.chat_session_id = ""
+            except Exception:  # noqa: BLE001
+                log.exception("failed to create chat history store during refresh")
+        if not hasattr(self, "chat_session_id"):
+            self.chat_session_id = ""
+
+        # reload 后 app 模块里通过 from ... import 绑定的仍是旧对象，这里重新绑定到新对象
+        i18n_mod = sys.modules.get("nov.i18n")
+        if i18n_mod is not None:
+            globals()["t"] = i18n_mod.t
+            globals()["set_language"] = i18n_mod.set_language
+            globals()["canonical_ui_language"] = i18n_mod.canonical_ui_language
+        icons_mod = sys.modules.get("nov.icons")
+        if icons_mod is not None:
+            globals()["brand_icon"] = icons_mod.brand_icon
+        main_window_mod = sys.modules.get("nov.ui.main_window")
+        if main_window_mod is not None:
+            globals()["MainWindow"] = main_window_mod.MainWindow
+        popup_mod = sys.modules.get("nov.ui.popup")
+        if popup_mod is not None:
+            globals()["SelectionPopup"] = popup_mod.SelectionPopup
+        update_mod = sys.modules.get("nov.services.update")
+        if update_mod is not None:
+            globals()["update_service"] = update_mod
+        translate_mod = sys.modules.get("nov.services.translate")
+        if translate_mod is not None and hasattr(translate_mod, "TranslationService"):
+            self.translator = translate_mod.TranslationService(self.settings)
+        tts_mod = sys.modules.get("nov.services.tts")
+        if tts_mod is not None and hasattr(tts_mod, "SpeechService"):
+            old_speech = self.speech
+            try:
+                old_speech.shutdown()
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                self.speech = tts_mod.SpeechService(self.settings, self.settings.path.parent / "tts_cache", self)
+            except Exception:  # noqa: BLE001
+                log.exception("failed to recreate speech service during refresh")
+                self.speech = old_speech
+
+        # 模块重载会把语言与主题重置为默认值，重新应用当前设置
+        self._ui_language = set_language(ui_language)
+        self._theme = ui_theme.set_theme(theme_code)
+        ui_theme.apply_theme(self.app)
+        if self._tray is not None:
+            try:
+                self._tray.setIcon(brand_icon())
+            except Exception:  # noqa: BLE001
+                pass
+
+        if failed:
+            try:
+                self.main_window.toast(t("刷新失败，请查看日志"), 2200)
+            except Exception:  # noqa: BLE001
+                pass
+            return
+
+        self._ui_rebuild_pending = False
+        self._rebuild_ui(t("界面已刷新"))
+
+    def restart_app(self) -> None:
+        """兼容旧调用名：现在直接原地刷新界面，不再重启进程。"""
+        self.refresh_ui()
+
+    # ------------------------------------------------------------------ hooks -> capture -> popup
+    def _on_global_mouse_down(self, _x: int, _y: int, in_popup: bool) -> None:
+        if in_popup:
+            return
+        # 任何弹窗外的点击都意味着旧弹窗与进行中的捕获作废
+        self._capture_generation += 1
+        if self.popup.is_showing():
+            self.popup.dismiss()
+
+    def _on_escape_pressed(self) -> None:
+        self._capture_generation += 1
+        if self.popup.is_showing():
+            self.popup.dismiss()
+
+    def _on_outside_activity(self) -> None:
+        if self.popup.is_showing():
+            self._capture_generation += 1
+            self.popup.dismiss()
+
+    def _on_drag_selected(self, _x: int, _y: int, foreground_hwnd: int) -> None:
+        self._capture_generation += 1
+        generation = self._capture_generation
+        if not self.settings.get("enabled", True):
+            return
+        # 在鼠标松开这一瞬间取 Qt 逻辑坐标作为弹窗锚点
+        self._pending_anchor = QPoint(QCursor.pos())
+        QTimer.singleShot(CAPTURE_DELAY_MS, lambda: self._launch_capture(generation, foreground_hwnd))
+
+    def _launch_capture(self, generation: int, foreground_hwnd: int) -> None:
+        if generation != self._capture_generation or self.is_quitting or not self.settings.get("enabled", True):
+            return
+
+        def work() -> None:
+            try:
+                text = capture_selected_text(expected_hwnd=foreground_hwnd, allow_own_process=True)
+            except Exception:  # noqa: BLE001
+                log.exception("selection capture failed")
+                text = None
+            self._capture_done.emit(generation, text)
+
+        threading.Thread(target=work, name="nov-capture", daemon=True).start()
+
+    def _on_capture_done(self, generation: int, text: object) -> None:
+        if generation != self._capture_generation or self.is_quitting:
+            return
+        if not self.settings.get("enabled", True):
+            return
+        clean = str(text or "").strip()
+        if not clean:
+            return
+        anchor = self._pending_anchor if not self._pending_anchor.isNull() else QPoint(QCursor.pos())
+        self.popup.show_for_selection(clean, anchor)
+        if self.popup.is_showing():
+            entry_id = self.history.record_selection(clean, self.popup.detected_lang)
+            self.popup.set_history_id(entry_id)
+
+    def _on_popup_activity(self, action: str, preview: str) -> None:
+        entry_id = self.popup.history_id
+        if entry_id:
+            self.history.mark_action(entry_id, action, preview)
+
+    def _on_popup_language(self, lang: str) -> None:
+        entry_id = self.popup.history_id
+        if entry_id:
+            self.history.update_lang(entry_id, lang)
+
+    def _on_hook_failed(self, message: str) -> None:
+        self.hook_error = message
+        if self._tray is not None:
+            self._tray.showMessage(t("Nov：划词服务启动失败"), message, brand_icon(), 6000)
+        if self.main_window.isVisible():
+            self.main_window.toast(t("划词服务启动失败：{message}").format(message=message), 4000)

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+build/
+dist/
+*.spec
+
+# 发布产物（请通过 GitHub Releases 上传，避免超过仓库单文件 100MB 限制）
+release/
+
+# 本地配置与日志
+*.log
+.env
+AGENT.md
+
+# 编辑器与系统文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
