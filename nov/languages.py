@@ -347,7 +347,8 @@ def fallback_second_language(first: str) -> str:
 def resolve_target(text: str, first_language: str, second_language: str) -> tuple[str, str, str]:
     """返回 (目标语言, 本地检测到的源语言, 说明)。
 
-    规则：默认译为第一语言；如果框选文字已经是第一语言，则译为第二语言。
+    规则：默认译为设置的目标语言（first_language）；如果框选文字已是目标语言，
+    则译为记住的备选语言（second_language，默认取英文/中文互备）。
     """
     first = canonical_lang(first_language) or "zh-CN"
     second = canonical_lang(second_language) or "en"

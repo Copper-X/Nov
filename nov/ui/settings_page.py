@@ -31,7 +31,7 @@ from ..languages import (
 from . import theme
 from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleSwitch, enable_text_selection
 
-# 界面语言、第一语言、第二语言共用同一组主流语言
+# 界面语言与目标语言共用同一组主流语言
 _LANG_OPTIONS = [(lang.code, lang.label) for lang in mainstream_languages()]
 _UI_LANG_OPTIONS = list(_LANG_OPTIONS)
 
@@ -294,18 +294,13 @@ class SettingsPage(QWidget):
         layout.addWidget(self._setting_row(t("界面语言"), t("修改后立即生效。"), self._ui_language))
         layout.addWidget(self._divider())
 
-        self._first = SelectBox(_LANG_OPTIONS, "zh-CN", width=190, height=36)
-        self._first.changed.connect(self._on_first_language)
-        layout.addWidget(self._setting_row(t("第一语言（母语）"), t("其他语言的默认翻译目标。"), self._first))
-        layout.addWidget(self._divider())
-
-        self._second = SelectBox(_LANG_OPTIONS, "en", width=190, height=36)
-        self._second.changed.connect(self._on_second_language)
+        self._target = SelectBox(_LANG_OPTIONS, "zh-CN", width=190, height=36)
+        self._target.changed.connect(self._on_target_language)
         layout.addWidget(
             self._setting_row(
-                t("第二语言（学习语言）"),
-                t("选中内容已是第一语言时，自动译为第二语言。"),
-                self._second,
+                t("目标语言"),
+                t("框选内容默认翻译成该语言。"),
+                self._target,
             )
         )
 
@@ -762,20 +757,11 @@ class SettingsPage(QWidget):
     def _on_ui_language(self, code: str) -> None:
         self._push({"ui_language": code})
 
-    def _on_first_language(self, code: str) -> None:
-        second = self._second.value()
+    def _on_target_language(self, code: str) -> None:
         patch = {"first_language": code}
-        if second == code:
+        if self._settings.get("second_language") == code:
             patch["second_language"] = fallback_second_language(code)
         self._push(patch)
-
-    def _on_second_language(self, code: str) -> None:
-        first = self._first.value()
-        if code == first:
-            old_second = self._settings.get("second_language", "en")
-            self._push({"first_language": old_second, "second_language": code})
-        else:
-            self._push({"second_language": code})
 
     def _on_enabled_toggled(self, checked: bool) -> None:
         if self._loading:
@@ -976,8 +962,7 @@ class SettingsPage(QWidget):
             theme_code = theme.normalize_theme(str(cfg.get("theme", theme.DEFAULT_THEME)))
             self._theme_select.set_value(theme_code, emit=False)
             self._ui_language.set_value(cfg.get("ui_language", "zh-CN"), emit=False)
-            self._first.set_value(cfg.get("first_language", "zh-CN"), emit=False)
-            self._second.set_value(cfg.get("second_language", "en"), emit=False)
+            self._target.set_value(cfg.get("first_language", "zh-CN"), emit=False)
             self._sw_enabled.setChecked(bool(cfg.get("enabled", True)), emit=False)
             self._sw_tray.setChecked(bool(cfg.get("close_to_tray", True)), emit=False)
             self._sw_autostart.setChecked(bool(cfg.get("autostart", False)), emit=False)
@@ -1015,7 +1000,7 @@ class SettingsPage(QWidget):
             first_label = localized_language_label(cfg.get("first_language"))
             second_label = localized_language_label(cfg.get("second_language"))
             self._lang_example.setText(
-                t("当前规则：默认译为 {first}；若框选内容已是 {first}，则译为 {second}").format(
+                t("当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}").format(
                     first=first_label, second=second_label
                 )
             )

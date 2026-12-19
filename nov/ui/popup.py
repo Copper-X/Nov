@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QGraphicsDropShadowEffect,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QScrollArea,
@@ -35,6 +36,7 @@ from ..icons import brand_pixmap, icon_pixmap
 from ..languages import (
     canonical_lang,
     detect_language,
+    mainstream_languages,
     resolve_target,
 )
 from ..services.dictionary import DictionaryEntry, DictionaryError, is_sentence_like, lookup_word
@@ -251,14 +253,85 @@ class PronChip(QWidget):
 # ---------------------------------------------------------------------------
 
 
+class _TargetLangButton(QWidget):
+    """语言胶囊中的目标语言按钮：点击可切换翻译目标语言。"""
+
+    clicked = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._text = ""
+        self._hover = False
+        self._pressed = False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setFixedHeight(22)
+        self.setToolTip(t("点击切换目标语言"))
+
+    def set_text(self, text: str) -> None:
+        self._text = text
+        font = make_font(12, QFont.Weight.DemiBold)
+        width = QFontMetrics(font).horizontalAdvance(text) + 15 + 4 + 11
+        self.setFixedWidth(max(44, width))
+        self.update()
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        self._hover = True
+        self.update()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self._hover = False
+        self._pressed = False
+        self.update()
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._pressed = True
+            self.update()
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        was_pressed = self._pressed
+        self._pressed = False
+        self.update()
+        if was_pressed and event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        active = self._hover or self._pressed
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if active:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(theme.PRIMARY_SOFT_2 if self._hover else theme.PRIMARY_SOFT))
+            p.drawRoundedRect(rect, 8, 8)
+        color = theme.PRIMARY_DEEP if active else theme.LANG_PILL_TEXT
+        font = make_font(12, QFont.Weight.DemiBold)
+        p.setFont(font)
+        p.setPen(QColor(color))
+        p.drawText(
+            QRectF(4, 0, self.width() - 30, self.height()),
+            int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+            self._text,
+        )
+        pix = icon_pixmap("chevron_down", color, 14, 2.0)
+        p.drawPixmap(self.width() - 16, (self.height() - 14) // 2, pix)
+        p.end()
+
+
 class TranslationView(QWidget):
     copy_clicked = Signal()
     retry_clicked = Signal()
+    target_changed = Signal(str)
+    layout_changed = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setFixedWidth(INNER_W)
         self._result_text = ""
+        self._target_lang = ""
+        self._target_buttons: dict[str, PillButton] = {}
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(10)
@@ -266,15 +339,64 @@ class TranslationView(QWidget):
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(8)
-        self.lang_pill = QLabel(t("自动识别"))
+        self.lang_pill = QFrame()
         self.lang_pill.setObjectName("langPill")
         self.lang_pill.setStyleSheet(
-            f"QLabel#langPill {{ background-color: {theme.LANG_PILL_BG}; color: {theme.LANG_PILL_TEXT}; border-radius: 11px; "
-            "padding: 5px 11px; font-size: 12px; font-weight: 600; }"
+            f"QFrame#langPill {{ background-color: {theme.LANG_PILL_BG}; border-radius: 11px; }}"
         )
+        pill = QHBoxLayout(self.lang_pill)
+        pill.setContentsMargins(11, 3, 3, 3)
+        pill.setSpacing(5)
+        self._source_label = QLabel(t("自动识别"))
+        self._source_label.setStyleSheet(
+            f"color: {theme.LANG_PILL_TEXT}; font-size: 12px; font-weight: 600; background: transparent;"
+        )
+        pill.addWidget(self._source_label)
+        self._arrow_label = QLabel("→")
+        self._arrow_label.setStyleSheet(
+            f"color: {theme.LANG_PILL_TEXT}; font-size: 12px; font-weight: 600; background: transparent;"
+        )
+        pill.addWidget(self._arrow_label)
+        self._target_btn = _TargetLangButton()
+        self._target_btn.clicked.connect(self._toggle_picker)
+        pill.addWidget(self._target_btn)
         header.addWidget(self.lang_pill)
         header.addStretch(1)
         root.addLayout(header)
+
+        # 目标语言选择面板：点击目标语言后展开，选中即按新目标重新翻译
+        self._picker = QFrame()
+        self._picker.setObjectName("langPicker")
+        self._picker.setStyleSheet(
+            f"QFrame#langPicker {{ background-color: {theme.SOURCE_BOX_BG}; border: 1px solid {theme.SOURCE_BOX_BORDER}; border-radius: 12px; }}"
+        )
+        picker_layout = QVBoxLayout(self._picker)
+        picker_layout.setContentsMargins(10, 8, 10, 9)
+        picker_layout.setSpacing(7)
+        picker_title = QLabel(t("选择目标语言"))
+        picker_title.setStyleSheet(f"color: {theme.SUBTLE}; font-size: 11px; font-weight: 600; background: transparent;")
+        picker_layout.addWidget(picker_title)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(6)
+        cell_w = max(66, (INNER_W - 20 - 18) // 4)
+        for index, lang in enumerate(mainstream_languages()):
+            btn = PillButton(
+                localized_language_label(lang.code),
+                None,
+                kind="outline",
+                height=28,
+                font_size=12,
+                padding=6,
+                min_width=cell_w,
+            )
+            btn.clicked.connect(lambda code=lang.code: self._choose_target(code))
+            grid.addWidget(btn, index // 4, index % 4)
+            self._target_buttons[lang.code] = btn
+        picker_layout.addLayout(grid)
+        self._picker.setVisible(False)
+        root.addWidget(self._picker)
 
         self.source_box = QFrame()
         self.source_box.setObjectName("sourceBox")
@@ -340,8 +462,27 @@ class TranslationView(QWidget):
         h.addStretch(1)
         return w
 
-    def set_loading(self, lang_text: str) -> None:
-        self.lang_pill.setText(lang_text)
+    def _set_languages(self, source_label: str, target_lang: str) -> None:
+        canonical = canonical_lang(target_lang) or target_lang
+        self._target_lang = canonical
+        self._source_label.setText(source_label or t("自动识别"))
+        self._target_btn.set_text(localized_language_label(canonical) if canonical else t("自动识别"))
+        for code, btn in self._target_buttons.items():
+            btn.set_kind("soft" if code == canonical else "outline")
+
+    def _toggle_picker(self) -> None:
+        self._picker.setVisible(not self._picker.isVisible())
+        self.layout_changed.emit()
+
+    def _choose_target(self, code: str) -> None:
+        self._picker.setVisible(False)
+        if code == self._target_lang:
+            self.layout_changed.emit()
+            return
+        self.target_changed.emit(code)
+
+    def set_loading(self, source_label: str, target_lang: str) -> None:
+        self._set_languages(source_label, target_lang)
         self.provider_label.setText("")
         self.usage_label.setText("")
         self.usage_label.hide()
@@ -349,8 +490,11 @@ class TranslationView(QWidget):
         self._result_text = ""
         self._set_body(self._loading_widget())
 
-    def set_result(self, result: TranslationResult, lang_text: str) -> None:
-        self.lang_pill.setText(lang_text)
+    def set_result(self, result: TranslationResult, source_label: str, target_lang: str) -> None:
+        resolved_source = source_label or (
+            localized_language_label(result.source_lang) if canonical_lang(result.source_lang) else t("自动识别")
+        )
+        self._set_languages(resolved_source, canonical_lang(result.target_lang) or target_lang or self._target_lang)
         self._result_text = result.text
         label = QLabel(result.text)
         label.setWordWrap(True)
@@ -714,6 +858,7 @@ class SelectionPopup(QWidget):
         self._translation: TranslationResult | None = None
         self._dictionary: DictionaryEntry | None = None
         self._detected_lang = "auto"
+        self._translate_target: str | None = None
         self._speech_owner: str | None = None
         self._selection_serial = 0
 
@@ -1018,6 +1163,7 @@ class SelectionPopup(QWidget):
         self._translation = None
         self._dictionary = None
         self._detected_lang = detect_language(clean)
+        self._translate_target = None
         self._anchor = QPoint(int(anchor.x()), int(anchor.y()))
         self._placement = "below"
         self._toast.hide()
@@ -1065,23 +1211,34 @@ class SelectionPopup(QWidget):
             self._search_web()
 
     # ------------------------------------------------------------------ translate
-    def _start_translate(self) -> None:
+    def _start_translate(self, target_code: str | None = None) -> None:
         if not self._text:
             return
         first = self._settings.get("first_language", "zh-CN")
         second = self._settings.get("second_language", "en")
-        target, local_src, _reason = resolve_target(self._text, first, second)
+        default_target, local_src, _reason = resolve_target(self._text, first, second)
         if canonical_lang(local_src):
             self._detected_lang = canonical_lang(local_src) or self._detected_lang
+        # 本次选区手动切换的目标语言优先；未切换时沿用自动判断结果
+        override = canonical_lang(target_code)
+        target = override or self._translate_target or default_target
+        self._translate_target = target
+        if override and override != canonical_lang(first) and override != canonical_lang(second):
+            # 记住用户手动选择的目标语言：下次框选目标语言本身的内容时默认译成它
+            self._settings.update({"second_language": override})
+        self._buttons["translate"].setToolTip(t("翻译为 {lang}").format(lang=localized_language_label(target)))
         self._content_token += 1
         token = self._content_token
         self._translation = None
 
+        source_label = localized_language_label(local_src) if canonical_lang(local_src) else t("自动识别")
         view = TranslationView()
         view.set_source(self._text)
-        view.set_loading(t("自动识别 → {lang}").format(lang=localized_language_label(target)))
+        view.set_loading(source_label, target)
         view.copy_clicked.connect(self._copy_translation)
         view.retry_clicked.connect(self._start_translate)
+        view.target_changed.connect(self._start_translate)
+        view.layout_changed.connect(self._apply_layout)
         self._set_content(view, "translate")
         self._apply_layout()
 
@@ -1101,12 +1258,13 @@ class SelectionPopup(QWidget):
             if canonical != self._detected_lang:
                 self._detected_lang = canonical
                 self.language_detected.emit(canonical)
-            lang_text = f"{localized_language_label(result.source_lang)} → {localized_language_label(result.target_lang)}"
+            source_label = localized_language_label(result.source_lang)
         else:
-            lang_text = t("自动识别 → {lang}").format(lang=localized_language_label(result.target_lang))
+            source_label = t("自动识别")
+        target = canonical_lang(result.target_lang) or self._translate_target or ""
         view = self._view
         if isinstance(view, TranslationView):
-            view.set_result(result, lang_text)
+            view.set_result(result, source_label, target)
             self._apply_layout()
         # 若用户在译文返回前就点了收藏，这里把译文补写进生词本
         existing = self._vocab.find_by_text(self._text)
