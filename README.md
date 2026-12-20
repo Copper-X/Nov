@@ -110,6 +110,10 @@ Nov/
 └─ LICENSE              MIT License
 ```
 
+## 开发说明
+
+本项目使用 AI 辅助开发，开发所用模型为 **DeepSeek-V4.1-Flash-1214**。
+
 ## 许可证
 
 本项目基于 [MIT License](LICENSE) 开源。
