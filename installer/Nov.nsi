@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.9.3 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.9.4 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.9.3"
+  !define APP_VERSION "0.9.4"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."
@@ -102,6 +102,9 @@ Function .onInit
     MessageBox MB_ICONSTOP|MB_OK "未找到程序文件（app\Nov.exe）。$\r$\n$\r$\n请先将压缩包完整解压，并保持「InstallNov.exe」与 app 文件夹在同一目录后再运行。"
     Abort
 payload_ok:
+    ; 安装时用 robocopy 复制 app 目录，NSIS 无法自动统计其体积；动态设置主节大小，让安装目录页显示真实所需空间
+    ${GetSize} "$EXEDIR\app" "/S=0K" $0 $1 $2
+    SectionSetSize 0 $0
 FunctionEnd
 
 Function OptionsPageCreate
