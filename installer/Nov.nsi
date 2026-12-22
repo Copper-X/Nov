@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.9.5 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.9.6 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.9.5"
+  !define APP_VERSION "0.9.6"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."
@@ -166,11 +166,11 @@ Function .onInit
     StrCpy $StartMenuShortcut "1"
     StrCpy $LangSwitch "0"
 
-    ; 读取 /LANG= 参数，安装界面默认英文（按钮可切换中文）
+    ; 读取 /LANG= 参数，安装界面默认中文（按钮可切换英文）
     StrCpy $0 ""
     ${GetOptions} $CMDLINE "/LANG=" $0
-    ${If} $0 != "2052"
-        StrCpy $0 "1033"
+    ${If} $0 != "1033"
+        StrCpy $0 "2052"
     ${EndIf}
     StrCpy $LANGUAGE $0
     WriteRegStr HKCU "${APP_KEY}" "InstallerLanguage" "$LANGUAGE"
@@ -204,7 +204,7 @@ Function WelcomeLangClick
     ${EndIf}
     WriteRegStr HKCU "${APP_KEY}" "InstallerLanguage" "$R0"
     StrCpy $LangSwitch "1"
-    Exec '"$EXEPATH" /LANG=$R0'
+    Exec '"$EXEPATH" /LANG=$R0 /D=$INSTDIR'
     SendMessage $HWNDPARENT ${WM_CLOSE} 0 0
 FunctionEnd
 
@@ -332,16 +332,11 @@ SectionEnd
 Function un.onInit
     StrCpy $DeleteUserData "0"
 
-    ; 沿用安装时选择的语言，支持 /LANG= 参数覆盖
+    ; 读取 /LANG= 参数，卸载界面默认中文（按钮可切换英文）
     StrCpy $0 ""
     ${GetOptions} $CMDLINE "/LANG=" $0
     ${If} $0 != "1033"
-    ${AndIf} $0 != "2052"
-        ReadRegStr $0 HKCU "${APP_KEY}" "InstallerLanguage"
-    ${EndIf}
-    ${If} $0 != "1033"
-    ${AndIf} $0 != "2052"
-        StrCpy $0 "1033"
+        StrCpy $0 "2052"
     ${EndIf}
     StrCpy $LANGUAGE $0
 FunctionEnd
@@ -363,10 +358,30 @@ Function un.DataPageCreate
     ${NSD_CreateLabel} 0 56u 100% 36u "$(LANG_UNINST_NOTE)"
     Pop $0
 
+    ${If} $LANGUAGE == 1033
+        StrCpy $R0 "中文"
+    ${Else}
+        StrCpy $R0 "English"
+    ${EndIf}
+    ${NSD_CreateButton} 235u 94u 60u 14u "$R0"
+    Pop $0
+    ${NSD_OnClick} $0 un.UninstLangClick
+
     GetDlgItem $0 $HWNDPARENT 1
     SendMessage $0 ${WM_SETTEXT} 0 "STR:$(LANG_UNINST_BTN)"
 
     nsDialogs::Show
+FunctionEnd
+
+Function un.UninstLangClick
+    ; 切换卸载界面语言：以新语言重新启动卸载程序
+    ${If} $LANGUAGE == 1033
+        StrCpy $R0 "2052"
+    ${Else}
+        StrCpy $R0 "1033"
+    ${EndIf}
+    Exec '"$EXEPATH" /LANG=$R0'
+    SendMessage $HWNDPARENT ${WM_CLOSE} 0 0
 FunctionEnd
 
 Function un.DataPageLeave

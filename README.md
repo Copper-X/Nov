@@ -19,7 +19,7 @@
 
 ## 下载与安装
 
-从 [Releases](https://github.com/Copper-X/Nov/releases/latest) 下载最新压缩包，解压后运行 `InstallNov.exe`（Windows 10 / 11，64 位）。安装界面默认英文，可点击欢迎页右下角的小按钮切换为中文。
+从 [Releases](https://github.com/Copper-X/Nov/releases/latest) 下载最新压缩包，解压后运行 `InstallNov.exe`（Windows 10 / 11，64 位）。安装与卸载界面默认中文，可点击界面上的小按钮切换为英文。
 
 ## 许可证
 
