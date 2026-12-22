@@ -19,7 +19,7 @@ from .languages import MAINSTREAM_LANGUAGE_CODES, canonical_lang, fallback_secon
 
 
 THEME_CODES: tuple[str, ...] = ("light", "night", "warm")
-DEFAULT_THEME = "night"
+DEFAULT_THEME = "light"
 # 不再内置任何免 Key 免费模型；以下为历史测试/内置使用过的端点，校验时自动清理残留配置
 _LEGACY_FREE_HOSTS = {
     "text.pollinations.ai",

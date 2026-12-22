@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 FONT_FAMILY = "Noto Serif SC"
 LATIN_FONT = "Georgia"
 
-DEFAULT_THEME = "night"
+DEFAULT_THEME = "light"
 THEME_CODES: tuple[str, ...] = ("light", "night", "warm")
 # 兼容旧版本保存的主题代码
 _THEME_ALIASES: dict[str, str] = {"mist": "light", "paper": "warm"}
