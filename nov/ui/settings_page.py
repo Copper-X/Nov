@@ -21,12 +21,8 @@ from .. import __version__
 from ..config import canonical_model_name, delete_profile_patch, ensure_profile, profile_display_label
 from ..i18n import localized_language_label, t
 from ..languages import (
-    EDGE_VOICE_CHOICES,
-    EDGE_VOICE_STYLES,
     fallback_second_language,
-    language_label,
     mainstream_languages,
-    normalize_edge_voice,
 )
 from . import theme
 from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleSwitch, enable_text_selection
@@ -482,27 +478,6 @@ class SettingsPage(QWidget):
         )
         layout.addWidget(self._divider())
 
-        voice_options = [("", t("跟随语言（默认）"))]
-        for voice_id, name, voice_lang, gender in EDGE_VOICE_CHOICES:
-            gender_text = t("女声") if gender == "F" else t("男声")
-            style_key = EDGE_VOICE_STYLES.get(voice_id, "")
-            style_text = t(style_key) if style_key else ""
-            parts = [name]
-            if style_text:
-                parts.append(style_text)
-            parts.extend([gender_text, language_label(voice_lang)])
-            voice_options.append((voice_id, " · ".join(parts)))
-        self._voice_select = SelectBox(voice_options, "", width=300, height=36)
-        self._voice_select.changed.connect(self._on_voice_changed)
-        layout.addWidget(
-            self._setting_row(
-                t("音色"),
-                t("朗读时使用的音色偏好；朗读不同语言时会自动匹配相近风格的音色（需开启自然语音）。"),
-                self._voice_select,
-            )
-        )
-        layout.addWidget(self._divider())
-
         rate_control = QWidget()
         rate_control.setStyleSheet("background: transparent;")
         rh = QHBoxLayout(rate_control)
@@ -784,11 +759,6 @@ class SettingsPage(QWidget):
     def _on_online_toggled(self, checked: bool) -> None:
         self._push({"tts_online": checked})
 
-    def _on_voice_changed(self, voice: str) -> None:
-        if self._loading:
-            return
-        self._push({"tts_voice": normalize_edge_voice(voice)})
-
     def _on_rate_changed(self, value: int) -> None:
         self._rate_value.setText(_rate_text(value))
         if self._loading:
@@ -967,7 +937,6 @@ class SettingsPage(QWidget):
             self._sw_tray.setChecked(bool(cfg.get("close_to_tray", True)), emit=False)
             self._sw_autostart.setChecked(bool(cfg.get("autostart", False)), emit=False)
             self._sw_online.setChecked(bool(cfg.get("tts_online", True)), emit=False)
-            self._voice_select.set_value(normalize_edge_voice(cfg.get("tts_voice")), emit=False)
             self._sw_ai.setChecked(bool(cfg.get("ai_enabled", False)), emit=False)
 
             rate_int = int(round(float(cfg.get("tts_rate", 1.0)) * 100))

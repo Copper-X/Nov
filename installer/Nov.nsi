@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.9.7 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.10.0 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.9.7"
+  !define APP_VERSION "0.10.0"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."

@@ -78,43 +78,6 @@ EN_ACCENT_VOICES = {
     "us": "en-US-AriaNeural",
 }
 
-# 可选朗读音色（Edge 在线自然语音）：(voice_id, 显示名, 语言代码, 性别 F/M)
-# 只保留 4 个精选英文音色，并附带风格说明；朗读其他语言时按性别自动匹配相近声音
-EDGE_VOICE_CHOICES: list[tuple[str, str, str, str]] = [
-    ("en-US-AriaNeural", "Aria", "en", "F"),
-    ("en-US-JennyNeural", "Jenny", "en", "F"),
-    ("en-US-GuyNeural", "Guy", "en", "M"),
-    ("en-US-RyanNeural", "Ryan", "en", "M"),
-]
-# 音色风格文案（值为 i18n 简体中文键）
-EDGE_VOICE_STYLES: dict[str, str] = {
-    "en-US-AriaNeural": "活泼开朗",
-    "en-US-JennyNeural": "温柔亲切",
-    "en-US-GuyNeural": "冷静沉稳",
-    "en-US-RyanNeural": "成熟稳重",
-}
-EDGE_VOICE_IDS = frozenset(item[0] for item in EDGE_VOICE_CHOICES)
-_EDGE_VOICE_INFO = {item[0]: item for item in EDGE_VOICE_CHOICES}
-
-# 各语言男声（用于用户偏好男声时跨语言匹配相近风格）
-MALE_EDGE_VOICES = {
-    "zh-CN": "zh-CN-YunxiNeural",
-    "zh-TW": "zh-TW-YunJheNeural",
-    "en": "en-US-GuyNeural",
-    "ja": "ja-JP-KeitaNeural",
-    "ko": "ko-KR-InJoonNeural",
-    "fr": "fr-FR-HenriNeural",
-    "de": "de-DE-ConradNeural",
-    "es": "es-ES-AlvaroNeural",
-    "ru": "ru-RU-DmitryNeural",
-    "pt": "pt-BR-AntonioNeural",
-    "it": "it-IT-DiegoNeural",
-    "ar": "ar-SA-HamedNeural",
-    "th": "th-TH-NiwatNeural",
-    "vi": "vi-VN-NamMinhNeural",
-}
-
-
 def canonical_lang(code: str | None) -> str | None:
     """把各翻译服务返回的语言代码统一为应用内部的 14 种语言之一。"""
     if not code:
@@ -157,44 +120,6 @@ def edge_voice(lang: str | None, accent: str | None = None) -> str:
         return EN_ACCENT_VOICES[accent]
     lang_obj = _BY_CODE.get(canonical) or _BY_CODE["en"]
     return lang_obj.edge_voice
-
-
-def normalize_edge_voice(voice: object) -> str:
-    """规范化用户选择的音色 ID；无效值回退为空（跟随语言）。"""
-    value = str(voice or "").strip()
-    return value if value in EDGE_VOICE_IDS else ""
-
-
-def resolve_edge_voice(lang: str | None, accent: str | None = None, preferred: str = "") -> str:
-    """按用户音色偏好解析本次朗读应使用的 Edge 语音。
-
-    - 未设置偏好：保持各语言默认音色（英文按英美口音）。
-    - 偏好音色与朗读语言匹配：直接使用该音色。
-    - 朗读其他语言：沿用偏好音色的性别风格（男声匹配该语言男声，女声回退默认音色）。
-    """
-    canonical = canonical_lang(lang) or "en"
-    choice = normalize_edge_voice(preferred)
-    if not choice:
-        return edge_voice(canonical, accent)
-    _voice_id, _name, voice_lang, gender = _EDGE_VOICE_INFO[choice]
-    voice_base = canonical_lang(voice_lang) or "en"
-    if canonical == "en":
-        if voice_base == "en":
-            if accent == "uk" and not choice.startswith("en-GB-"):
-                return "en-GB-RyanNeural" if gender == "M" else "en-GB-SoniaNeural"
-            if accent == "us" and not choice.startswith("en-US-"):
-                return "en-US-GuyNeural" if gender == "M" else "en-US-AriaNeural"
-            return choice
-        if accent == "uk":
-            return "en-GB-RyanNeural" if gender == "M" else "en-GB-SoniaNeural"
-        if accent == "us":
-            return "en-US-GuyNeural" if gender == "M" else "en-US-AriaNeural"
-        return "en-US-GuyNeural" if gender == "M" else "en-US-AriaNeural"
-    if voice_base == canonical:
-        return choice
-    if gender == "M":
-        return MALE_EDGE_VOICES.get(canonical, edge_voice(canonical))
-    return edge_voice(canonical)
 
 
 # ---------------------------------------------------------------------------

@@ -23,7 +23,7 @@ import uuid
 from PySide6.QtCore import QObject, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
-from ..languages import canonical_lang, detect_language, get_language, normalize_edge_voice, resolve_edge_voice
+from ..languages import canonical_lang, detect_language, edge_voice, get_language
 
 log = logging.getLogger(__name__)
 
@@ -192,8 +192,7 @@ class SpeechService(QObject):
         cfg = self.settings.snapshot()
         rate = float(cfg.get("tts_rate") or 1.0)
         online = bool(cfg.get("tts_online", True))
-        preferred_voice = normalize_edge_voice(cfg.get("tts_voice"))
-        voice = resolve_edge_voice(code, accent, preferred_voice)
+        voice = edge_voice(code, accent)
         path = self._cache_path(voice, rate, clean)
         return {
             "text": clean,

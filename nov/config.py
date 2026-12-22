@@ -15,7 +15,7 @@ import uuid
 from PySide6.QtCore import QObject, Signal
 
 from .i18n import canonical_ui_language, t
-from .languages import MAINSTREAM_LANGUAGE_CODES, canonical_lang, fallback_second_language, LANGUAGES, normalize_edge_voice
+from .languages import MAINSTREAM_LANGUAGE_CODES, canonical_lang, fallback_second_language, LANGUAGES
 
 
 THEME_CODES: tuple[str, ...] = ("light", "night", "warm")
@@ -60,7 +60,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "autostart": False,
     "tts_online": True,
     "tts_rate": 1.0,
-    "tts_voice": "",
     "ai_enabled": False,
     "ai_base_url": "",
     "ai_api_key": "",
@@ -145,7 +144,6 @@ def validate_settings(raw: dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError):
         rate = 1.0
     data["tts_rate"] = max(0.75, min(1.5, round(rate, 2)))
-    data["tts_voice"] = normalize_edge_voice(data.get("tts_voice"))
 
     for key in ("ai_base_url", "ai_api_key", "ai_model"):
         data[key] = str(data.get(key) or "").strip()
