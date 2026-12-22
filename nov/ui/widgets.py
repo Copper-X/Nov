@@ -129,18 +129,18 @@ QPushButton#dialogConfirm:hover {{
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
         buttons.addStretch(1)
-        cancel_btn = QPushButton(cancel_text or t("取消"))
-        cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        cancel_btn.setAutoDefault(False)
-        cancel_btn.clicked.connect(self.reject)
-        buttons.addWidget(cancel_btn)
-
         confirm_btn = QPushButton(confirm_text or t("确认删除"))
         confirm_btn.setObjectName("dialogConfirmDanger" if danger else "dialogConfirm")
         confirm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         confirm_btn.setAutoDefault(False)
         confirm_btn.clicked.connect(self.accept)
         buttons.addWidget(confirm_btn)
+
+        cancel_btn = QPushButton(cancel_text or t("取消"))
+        cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        cancel_btn.setAutoDefault(False)
+        cancel_btn.clicked.connect(self.reject)
+        buttons.addWidget(cancel_btn)
         layout.addLayout(buttons)
 
         default_btn = confirm_btn if default_confirm else cancel_btn

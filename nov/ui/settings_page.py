@@ -596,9 +596,9 @@ class SettingsPage(QWidget):
             rh.addWidget(edit, 1)
             target_layout.addWidget(row)
 
-        self._ai_base = self._make_line_edit("https://api.deepseek.com/v1")
-        self._ai_key = self._make_line_edit(t("sk-…（本地模型可留空）"), password=True)
-        self._ai_model = self._make_line_edit(t("deepseek-chat（或 qwen-plus 等）"))
+        self._ai_base = self._make_line_edit("https://api.deepseek.com")
+        self._ai_key = self._make_line_edit("sk-...", password=True)
+        self._ai_model = self._make_line_edit("deepseek-flash")
         self._ai_form_error = QLabel("")
         self._ai_form_error.setWordWrap(True)
         self._ai_form_error.setStyleSheet(f"color: {theme.RED}; font-size: 11.5px; background: transparent;")
@@ -645,9 +645,9 @@ class SettingsPage(QWidget):
         layout.addWidget(self._ai_form)
 
         # 配置新模型界面：默认隐藏，点击「自定义配置模型」展开
-        self._new_base = self._make_line_edit("https://api.deepseek.com/v1")
-        self._new_key = self._make_line_edit(t("sk-…（本地模型可留空）"), password=True)
-        self._new_model = self._make_line_edit(t("deepseek-chat（或 qwen-plus 等）"))
+        self._new_base = self._make_line_edit("https://api.deepseek.com")
+        self._new_key = self._make_line_edit("sk-...", password=True)
+        self._new_model = self._make_line_edit("deepseek-flash")
         for edit in (self._new_base, self._new_key, self._new_model):
             edit.returnPressed.connect(self._on_add_custom_model)
         self._new_model_error = QLabel("")
