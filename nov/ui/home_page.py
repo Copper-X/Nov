@@ -14,7 +14,7 @@ from ..icons import icon_pixmap
 from ..storage import normalize_action
 from . import theme
 from .theme import make_font
-from .widgets import PillButton, ToggleSwitch, enable_text_selection
+from .widgets import PillButton, ToggleSwitch, confirm_delete, enable_text_selection
 
 TEST_SENTENCE = "The quick brown fox jumps over the lazy dog. Artificial intelligence is transforming the way we work and learn."
 
@@ -298,7 +298,7 @@ class HomePage(QWidget):
         recent_header.addStretch(1)
         self._clear_btn = PillButton(t("清空记录"), kind="link", height=26, font_size=11.5, padding=6)
         self._clear_btn.setToolTip(t("清空最近划词记录（不影响统计数据）"))
-        self._clear_btn.clicked.connect(self._history.clear_entries)
+        self._clear_btn.clicked.connect(self._on_clear_confirm)
         recent_header.addWidget(self._clear_btn)
         recent_layout.addLayout(recent_header)
         self._recent_body = QWidget()
@@ -362,6 +362,18 @@ class HomePage(QWidget):
 
     def _on_settings_changed(self, _cfg: dict) -> None:
         self.refresh()
+
+    def _on_clear_confirm(self) -> None:
+        if not self._history.entries():
+            return
+        if not confirm_delete(
+            self,
+            t("确认清空记录"),
+            t("确定要清空最近划词记录吗？此操作无法撤销（统计数据不受影响）。"),
+            t("确认清空"),
+        ):
+            return
+        self._history.clear_entries()
 
     def _clear_recent(self) -> None:
         while self._recent_body_layout.count():

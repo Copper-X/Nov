@@ -25,7 +25,7 @@ from ..languages import (
     mainstream_languages,
 )
 from . import theme
-from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleSwitch, enable_text_selection
+from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleSwitch, confirm_delete, enable_text_selection
 
 # 界面语言与目标语言共用同一组主流语言
 _LANG_OPTIONS = [(lang.code, lang.label) for lang in mainstream_languages()]
@@ -882,6 +882,13 @@ class SettingsPage(QWidget):
         if target is None:
             return
         label = profile_display_label(target, profiles)
+        if not confirm_delete(
+            self,
+            t("确认删除"),
+            t("确定要删除模型「{model}」吗？此操作无法撤销。").format(model=label),
+            t("确认删除"),
+        ):
+            return
         self._push(patch)
         self._load_values(self._settings.snapshot())
         if hasattr(self._main, "toast"):

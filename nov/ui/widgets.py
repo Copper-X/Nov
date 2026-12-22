@@ -6,11 +6,27 @@ import math
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QLabel, QMenu, QSizePolicy, QWidget
+from PySide6.QtWidgets import QLabel, QMenu, QMessageBox, QSizePolicy, QWidget
 
+from ..i18n import t
 from ..icons import icon_pixmap
 from . import theme
 from .theme import make_font
+
+
+def confirm_delete(parent: QWidget | None, title: str, message: str, confirm_text: str | None = None) -> bool:
+    """危险操作前的二次确认对话框；只有点击确认按钮才返回 True。"""
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle(title)
+    box.setText(message)
+    box.setTextFormat(Qt.TextFormat.PlainText)
+    confirm_btn = box.addButton(confirm_text or t("确认删除"), QMessageBox.ButtonRole.DestructiveRole)
+    cancel_btn = box.addButton(t("取消"), QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(cancel_btn)
+    box.setEscapeButton(cancel_btn)
+    box.exec()
+    return box.clickedButton() is confirm_btn
 
 
 def enable_text_selection(root: QWidget) -> None:

@@ -44,7 +44,7 @@ from ..services.translate import TranslationError, TranslationResult
 from ..services.usage import format_token_usage
 from . import theme
 from .theme import make_font
-from .widgets import LoadingDots, PillButton, ToastLabel
+from .widgets import LoadingDots, PillButton, ToastLabel, confirm_delete
 
 SHADOW_MARGIN = 28
 CARD_W = 424
@@ -1579,6 +1579,16 @@ class SelectionPopup(QWidget):
     def _toggle_save(self) -> None:
         existing = self._vocab.find_by_text(self._text)
         if existing is not None:
+            preview = (self._text or "").strip()
+            if len(preview) > 80:
+                preview = preview[:79] + "…"
+            if not confirm_delete(
+                self,
+                t("确认移出生词本"),
+                t("确定要将「{word}」移出生词本吗？此操作无法撤销。").format(word=preview),
+                t("确认移出"),
+            ):
+                return
             self._vocab.remove(existing["id"])
             self._set_save_button_state()
             self._toast_popup(t("已移出生词本"))

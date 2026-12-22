@@ -28,7 +28,7 @@ from ..services.dictionary import DictionaryEntry, is_sentence_like, lookup_word
 from .popup import PronChip
 from . import theme
 from .theme import make_font
-from .widgets import LoadingDots, PillButton, enable_text_selection
+from .widgets import LoadingDots, PillButton, confirm_delete, enable_text_selection
 
 
 def _elide(text: str, pixel_width: int, font: QFont) -> str:
@@ -752,6 +752,13 @@ class VocabPage(QWidget):
         if item is None:
             return
         text = item["text"]
+        if not confirm_delete(
+            self,
+            t("确认删除"),
+            t("确定要从生词本中删除「{word}」吗？此操作无法撤销。").format(word=_elide(text, 320, make_font(12.5))),
+            t("确认删除"),
+        ):
+            return
         self._vocab.remove(item["id"])
         self._main.toast(t("已删除「{word}」").format(word=_elide(text, 260, make_font(12.5))))
 
