@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.9.4 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.9.5 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.9.4"
+  !define APP_VERSION "0.9.5"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."
@@ -47,17 +47,18 @@ VIAddVersionKey "LegalCopyright" "Nov"
 !include "FileFunc.nsh"
 !include "WinMessages.nsh"
 
-!define MUI_ABORTWARNING
+!define MUI_CUSTOMFUNCTION_ABORT OnUserAbortCheck
 !define MUI_ICON "${APP_ICON}"
 !define MUI_UNICON "${APP_ICON}"
 
 ; ---------------------------------------------------------------- 安装界面
-!define MUI_WELCOMEPAGE_TITLE "欢迎安装 Nov ${APP_VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Nov（十一月）是一款轻巧的 Windows 桌面翻译与查词工具。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构，收藏的单词和长句都可以在生词本中完整回顾。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
+!define MUI_WELCOMEPAGE_TITLE "$(LANG_WELCOME_TITLE)"
+!define MUI_WELCOMEPAGE_TEXT "$(LANG_WELCOME_TEXT)"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomePageShow
 !insertmacro MUI_PAGE_WELCOME
 
-!define MUI_DIRECTORYPAGE_TEXT_TOP "请选择 Nov 的安装位置，然后点击「下一步」。"
-!define MUI_DIRECTORYPAGE_TEXT_DESTINATION "安装位置："
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$(LANG_DIR_TOP)"
+!define MUI_DIRECTORYPAGE_TEXT_DESTINATION "$(LANG_DIR_DEST)"
 !insertmacro MUI_PAGE_DIRECTORY
 
 Page custom OptionsPageCreate OptionsPageLeave
@@ -65,10 +66,10 @@ Page custom OptionsPageCreate OptionsPageLeave
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW HideInstProgressText
 !insertmacro MUI_PAGE_INSTFILES
 
-!define MUI_FINISHPAGE_TITLE "Nov ${APP_VERSION} 安装完成"
-!define MUI_FINISHPAGE_TEXT "Nov 已成功安装到你的电脑。$\r$\n$\r$\n现在即可启动 Nov：在任意应用中选中文字，就会弹出翻译、查阅、朗读与收藏工具条。$\r$\n$\r$\n如需卸载，可在开始菜单中运行「卸载 Nov」，或在 Windows「设置 → 应用」中找到 Nov 进行卸载。"
+!define MUI_FINISHPAGE_TITLE "$(LANG_FINISH_TITLE)"
+!define MUI_FINISHPAGE_TEXT "$(LANG_FINISH_TEXT)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "立即运行 Nov"
+!define MUI_FINISHPAGE_RUN_TEXT "$(LANG_FINISH_RUN)"
 !insertmacro MUI_PAGE_FINISH
 
 ; ---------------------------------------------------------------- 卸载界面
@@ -77,15 +78,81 @@ UninstPage custom un.DataPageCreate un.DataPageLeave
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.HideUninstProgressText
 !insertmacro MUI_UNPAGE_INSTFILES
 
-!define MUI_FINISHPAGE_TITLE "Nov 已卸载"
-!define MUI_FINISHPAGE_TEXT "Nov 已从你的电脑中移除。$\r$\n$\r$\n感谢使用 Nov，期待你的再次使用。"
+!define MUI_FINISHPAGE_TITLE "$(LANG_UNINST_FINISH_TITLE)"
+!define MUI_FINISHPAGE_TEXT "$(LANG_UNINST_FINISH_TEXT)"
 !insertmacro MUI_UNPAGE_FINISH
 
 !insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro MUI_LANGUAGE "English"
+
+; ---------------------------------------------------------------- 多语言文案
+LangString LANG_WELCOME_TITLE ${LANG_SIMPCHINESE} "欢迎安装 Nov ${APP_VERSION}"
+LangString LANG_WELCOME_TITLE ${LANG_ENGLISH} "Welcome to Nov ${APP_VERSION} Setup"
+LangString LANG_WELCOME_TEXT ${LANG_SIMPCHINESE} "Nov（十一月）是一款轻巧的 Windows 桌面翻译与查词工具。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构，收藏的单词和长句都可以在生词本中完整回顾。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
+LangString LANG_WELCOME_TEXT ${LANG_ENGLISH} "Nov is a lightweight Windows app for translation and dictionary lookup.$\r$\n$\r$\nSelect text in any app to translate, look up words, and hear pronunciation. Sentence translations include key phrases and grammar notes, and you can save items to the vocabulary notebook.$\r$\n$\r$\nClick Next to continue. You can choose the install folder and shortcuts.$\r$\n$\r$\nNote: keep the app folder and this installer in the same directory."
+
+LangString LANG_ABORT_CONFIRM ${LANG_SIMPCHINESE} "确定要退出 Nov 安装程序吗？"
+LangString LANG_ABORT_CONFIRM ${LANG_ENGLISH} "Are you sure you want to quit Nov Setup?"
+
+LangString LANG_DIR_TOP ${LANG_SIMPCHINESE} "请选择 Nov 的安装位置，然后点击「下一步」。"
+LangString LANG_DIR_TOP ${LANG_ENGLISH} "Choose the install location for Nov, then click Next."
+LangString LANG_DIR_DEST ${LANG_SIMPCHINESE} "安装位置："
+LangString LANG_DIR_DEST ${LANG_ENGLISH} "Install location:"
+
+LangString LANG_OPTIONS_HEADER_TITLE ${LANG_SIMPCHINESE} "安装选项"
+LangString LANG_OPTIONS_HEADER_TITLE ${LANG_ENGLISH} "Install Options"
+LangString LANG_OPTIONS_HEADER_SUBTITLE ${LANG_SIMPCHINESE} "选择安装时要创建的快捷方式"
+LangString LANG_OPTIONS_HEADER_SUBTITLE ${LANG_ENGLISH} "Choose which shortcuts to create"
+LangString LANG_OPTIONS_LABEL ${LANG_SIMPCHINESE} "请选择要创建的快捷方式："
+LangString LANG_OPTIONS_LABEL ${LANG_ENGLISH} "Select the shortcuts to create:"
+LangString LANG_OPTIONS_DESKTOP ${LANG_SIMPCHINESE} "创建桌面快捷方式"
+LangString LANG_OPTIONS_DESKTOP ${LANG_ENGLISH} "Create a desktop shortcut"
+LangString LANG_OPTIONS_STARTMENU ${LANG_SIMPCHINESE} "创建开始菜单快捷方式（在开始菜单和 Windows 搜索中显示 Nov）"
+LangString LANG_OPTIONS_STARTMENU ${LANG_ENGLISH} "Create a Start Menu shortcut (shows Nov in Start Menu and Windows Search)"
+LangString LANG_OPTIONS_NOTE ${LANG_SIMPCHINESE} "个人数据（设置、生词本、历史记录与语音缓存）保存在当前用户的应用数据目录中，卸载时可自行选择是否保留。安装位置可在上一步修改。"
+LangString LANG_OPTIONS_NOTE ${LANG_ENGLISH} "Personal data (settings, vocabulary, history, and voice cache) is stored in your user data folder and can be kept or removed when uninstalling. You can change the install location on the previous page."
+
+LangString LANG_MSG_NO_PAYLOAD ${LANG_SIMPCHINESE} "未找到程序文件（app\Nov.exe）。$\r$\n$\r$\n请先将压缩包完整解压，并保持「InstallNov.exe」与 app 文件夹在同一目录后再运行。"
+LangString LANG_MSG_NO_PAYLOAD ${LANG_ENGLISH} "Program files (app\Nov.exe) were not found.$\r$\n$\r$\nPlease extract the whole zip first and keep InstallNov.exe and the app folder in the same directory."
+LangString LANG_COPY_FAIL ${LANG_SIMPCHINESE} "复制程序文件失败。$\r$\n$\r$\n请检查磁盘空间或权限后重试。"
+LangString LANG_COPY_FAIL ${LANG_ENGLISH} "Failed to copy program files.$\r$\n$\r$\nPlease check disk space and permissions, then try again."
+LangString LANG_COPY_MISSING ${LANG_SIMPCHINESE} "复制程序文件失败，未找到 Nov.exe。$\r$\n$\r$\n请检查磁盘空间或权限后重试。"
+LangString LANG_COPY_MISSING ${LANG_ENGLISH} "Failed to copy program files: Nov.exe was not found.$\r$\n$\r$\nPlease check disk space and permissions, then try again."
+LangString LANG_DETAIL_KILL ${LANG_SIMPCHINESE} "正在关闭正在运行的 Nov..."
+LangString LANG_DETAIL_KILL ${LANG_ENGLISH} "Closing running Nov..."
+LangString LANG_DETAIL_COPY ${LANG_SIMPCHINESE} "正在复制程序文件..."
+LangString LANG_DETAIL_COPY ${LANG_ENGLISH} "Copying program files..."
+
+LangString LANG_FINISH_TITLE ${LANG_SIMPCHINESE} "Nov ${APP_VERSION} 安装完成"
+LangString LANG_FINISH_TITLE ${LANG_ENGLISH} "Nov ${APP_VERSION} installed"
+LangString LANG_FINISH_TEXT ${LANG_SIMPCHINESE} "Nov 已成功安装到你的电脑。$\r$\n$\r$\n现在即可启动 Nov：在任意应用中选中文字，就会弹出翻译、查阅、朗读与收藏工具条。$\r$\n$\r$\n如需卸载，可在开始菜单中运行「卸载 Nov」，或在 Windows「设置 → 应用」中找到 Nov 进行卸载。"
+LangString LANG_FINISH_TEXT ${LANG_ENGLISH} "Nov has been installed on your computer.$\r$\n$\r$\nYou can start now: select text in any app to bring up the translation, lookup, pronunciation, and save toolbar.$\r$\n$\r$\nTo uninstall, run $\"Uninstall Nov$\" from the Start Menu, or find Nov in Windows Settings > Apps."
+LangString LANG_FINISH_RUN ${LANG_SIMPCHINESE} "立即运行 Nov"
+LangString LANG_FINISH_RUN ${LANG_ENGLISH} "Launch Nov now"
+
+LangString LANG_UNINST_HEADER_TITLE ${LANG_SIMPCHINESE} "卸载 Nov ${APP_VERSION}"
+LangString LANG_UNINST_HEADER_TITLE ${LANG_ENGLISH} "Uninstall Nov ${APP_VERSION}"
+LangString LANG_UNINST_HEADER_SUBTITLE ${LANG_SIMPCHINESE} "确认卸载并选择是否保留个人数据"
+LangString LANG_UNINST_HEADER_SUBTITLE ${LANG_ENGLISH} "Confirm removal and choose whether to keep personal data"
+LangString LANG_UNINST_LABEL ${LANG_SIMPCHINESE} "Nov 的程序文件、快捷方式与卸载入口将被移除。"
+LangString LANG_UNINST_LABEL ${LANG_ENGLISH} "Nov's program files, shortcuts, and uninstall entry will be removed."
+LangString LANG_UNINST_DELETE_DATA ${LANG_SIMPCHINESE} "同时删除个人数据（设置、生词本、历史记录与语音缓存）"
+LangString LANG_UNINST_DELETE_DATA ${LANG_ENGLISH} "Also delete personal data (settings, vocabulary, history, and voice cache)"
+LangString LANG_UNINST_NOTE ${LANG_SIMPCHINESE} "个人数据保存在当前用户的应用数据目录中，不勾选将完整保留，下次安装 Nov 后可以继续使用。"
+LangString LANG_UNINST_NOTE ${LANG_ENGLISH} "Personal data is stored in your user data folder. If left unchecked, it will be kept for the next installation of Nov."
+LangString LANG_UNINST_BTN ${LANG_SIMPCHINESE} "卸载"
+LangString LANG_UNINST_BTN ${LANG_ENGLISH} "Uninstall"
+LangString LANG_UNINST_FINISH_TITLE ${LANG_SIMPCHINESE} "Nov 已卸载"
+LangString LANG_UNINST_FINISH_TITLE ${LANG_ENGLISH} "Nov has been uninstalled"
+LangString LANG_UNINST_FINISH_TEXT ${LANG_SIMPCHINESE} "Nov 已从你的电脑中移除。$\r$\n$\r$\n感谢使用 Nov，期待你的再次使用。"
+LangString LANG_UNINST_FINISH_TEXT ${LANG_ENGLISH} "Nov has been removed from your computer.$\r$\n$\r$\nThank you for using Nov. We hope to see you again."
+LangString LANG_UNINSTALL_SHORTCUT_NAME ${LANG_SIMPCHINESE} "卸载 Nov"
+LangString LANG_UNINSTALL_SHORTCUT_NAME ${LANG_ENGLISH} "Uninstall Nov"
 
 ; ---------------------------------------------------------------- 变量
 Var DesktopShortcut
 Var StartMenuShortcut
+Var LangSwitch
 Var OptionsDialog
 Var DesktopCheck
 Var StartMenuCheck
@@ -97,9 +164,19 @@ Var DeleteUserData
 Function .onInit
     StrCpy $DesktopShortcut "1"
     StrCpy $StartMenuShortcut "1"
+    StrCpy $LangSwitch "0"
+
+    ; 读取 /LANG= 参数，安装界面默认英文（按钮可切换中文）
+    StrCpy $0 ""
+    ${GetOptions} $CMDLINE "/LANG=" $0
+    ${If} $0 != "2052"
+        StrCpy $0 "1033"
+    ${EndIf}
+    StrCpy $LANGUAGE $0
+    WriteRegStr HKCU "${APP_KEY}" "InstallerLanguage" "$LANGUAGE"
 
     IfFileExists "$EXEDIR\app\Nov.exe" payload_ok
-    MessageBox MB_ICONSTOP|MB_OK "未找到程序文件（app\Nov.exe）。$\r$\n$\r$\n请先将压缩包完整解压，并保持「InstallNov.exe」与 app 文件夹在同一目录后再运行。"
+    MessageBox MB_ICONSTOP|MB_OK "$(LANG_MSG_NO_PAYLOAD)"
     Abort
 payload_ok:
     ; 安装时用 robocopy 复制 app 目录，NSIS 无法自动统计其体积；动态设置主节大小，让安装目录页显示真实所需空间
@@ -107,26 +184,59 @@ payload_ok:
     SectionSetSize 0 $0
 FunctionEnd
 
+Function WelcomePageShow
+    ${If} $LANGUAGE == 1033
+        StrCpy $R0 "中文"
+    ${Else}
+        StrCpy $R0 "English"
+    ${EndIf}
+    ${NSD_CreateButton} 255u 176u 60u 14u "$R0"
+    Pop $0
+    ${NSD_OnClick} $0 WelcomeLangClick
+FunctionEnd
+
+Function WelcomeLangClick
+    ; 切换界面语言：以新语言重新启动安装程序，保持所有内置页面文案一致
+    ${If} $LANGUAGE == 1033
+        StrCpy $R0 "2052"
+    ${Else}
+        StrCpy $R0 "1033"
+    ${EndIf}
+    WriteRegStr HKCU "${APP_KEY}" "InstallerLanguage" "$R0"
+    StrCpy $LangSwitch "1"
+    Exec '"$EXEPATH" /LANG=$R0'
+    SendMessage $HWNDPARENT ${WM_CLOSE} 0 0
+FunctionEnd
+
+Function OnUserAbortCheck
+    ; 切换语言时直接关闭旧窗口，其余情况保留退出确认
+    ${If} $LangSwitch == "1"
+        Return
+    ${EndIf}
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "$(LANG_ABORT_CONFIRM)" IDYES +2
+    Abort
+FunctionEnd
+
 Function OptionsPageCreate
-    !insertmacro MUI_HEADER_TEXT "安装选项" "选择安装时要创建的快捷方式"
+    !insertmacro MUI_HEADER_TEXT "$(LANG_OPTIONS_HEADER_TITLE)" "$(LANG_OPTIONS_HEADER_SUBTITLE)"
     nsDialogs::Create 1018
     Pop $OptionsDialog
     ${If} $OptionsDialog == error
         Abort
     ${EndIf}
 
-    ${NSD_CreateLabel} 0 0 100% 16u "请选择要创建的快捷方式："
+    ${NSD_CreateLabel} 0 0 100% 16u "$(LANG_OPTIONS_LABEL)"
     Pop $0
 
-    ${NSD_CreateCheckbox} 0 24u 100% 14u "创建桌面快捷方式"
+    ${NSD_CreateCheckbox} 0 24u 100% 14u "$(LANG_OPTIONS_DESKTOP)"
     Pop $DesktopCheck
     ${NSD_Check} $DesktopCheck
 
-    ${NSD_CreateCheckbox} 0 46u 100% 14u "创建开始菜单快捷方式（在开始菜单和 Windows 搜索中显示 Nov）"
+    ${NSD_CreateCheckbox} 0 46u 100% 14u "$(LANG_OPTIONS_STARTMENU)"
     Pop $StartMenuCheck
     ${NSD_Check} $StartMenuCheck
 
-    ${NSD_CreateLabel} 0 78u 100% 38u "个人数据（设置、生词本、历史记录与语音缓存）保存在当前用户的应用数据目录中，卸载时可自行选择是否保留。安装位置可在上一步修改。"
+    ${NSD_CreateLabel} 0 78u 100% 38u "$(LANG_OPTIONS_NOTE)"
     Pop $0
 
     nsDialogs::Show
@@ -155,17 +265,17 @@ Section "Nov 程序文件" SecMain
     SetOutPath "$INSTDIR"
     SetOverwrite on
 
-    DetailPrint "正在关闭正在运行的 Nov..."
+    DetailPrint "$(LANG_DETAIL_KILL)"
     nsExec::Exec 'taskkill /IM Nov.exe /F'
 
-    DetailPrint "正在复制程序文件..."
+    DetailPrint "$(LANG_DETAIL_COPY)"
     nsExec::ExecToStack '"$SYSDIR\robocopy.exe" "$EXEDIR\app" "$INSTDIR" /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP'
     Pop $0
     Pop $1
     IntCmp $0 8 copy_failed copy_ok copy_failed
 
 copy_failed:
-    MessageBox MB_ICONSTOP|MB_OK "复制程序文件失败（错误码 $0）。$\r$\n$\r$\n请检查磁盘空间或权限后重试。"
+    MessageBox MB_ICONSTOP|MB_OK "$(LANG_COPY_FAIL)"
     Abort
 
 copy_ok:
@@ -173,7 +283,7 @@ copy_ok:
     Goto copy_done
 
 copy_missing:
-    MessageBox MB_ICONSTOP|MB_OK "复制程序文件失败，未找到 Nov.exe。$\r$\n$\r$\n请检查磁盘空间或权限后重试。"
+    MessageBox MB_ICONSTOP|MB_OK "$(LANG_COPY_MISSING)"
     Abort
 
 copy_done:
@@ -181,6 +291,7 @@ copy_done:
 
     WriteRegStr HKCU "${APP_KEY}" "InstallDir" "$INSTDIR"
     WriteRegStr HKCU "${APP_KEY}" "Version" "${APP_VERSION}"
+    WriteRegStr HKCU "${APP_KEY}" "InstallerLanguage" "$LANGUAGE"
 
     ; Windows「设置 → 应用」/ 控制面板中的卸载信息
     WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "${APP_NAME}"
@@ -207,7 +318,7 @@ Section "快捷方式"
     ${EndIf}
     ${If} $StartMenuShortcut == "1"
         CreateShortcut "$SMPROGRAMS\Nov.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "Nov"
-        CreateShortcut "$SMPROGRAMS\卸载 Nov.lnk" "$INSTDIR\uninstall.exe" "" "$INSTDIR\uninstall.exe" 0 SW_SHOWNORMAL "" "卸载 Nov"
+        CreateShortcut "$SMPROGRAMS\$(LANG_UNINSTALL_SHORTCUT_NAME).lnk" "$INSTDIR\uninstall.exe" "" "$INSTDIR\uninstall.exe" 0 SW_SHOWNORMAL "" "$(LANG_UNINSTALL_SHORTCUT_NAME)"
     ${EndIf}
 
     ; 应用内自动更新时由更新器设置 NOV_UPDATE_RELAUNCH=1，静默安装完成后自动重启 Nov
@@ -220,27 +331,40 @@ SectionEnd
 ; ---------------------------------------------------------------- 卸载流程
 Function un.onInit
     StrCpy $DeleteUserData "0"
+
+    ; 沿用安装时选择的语言，支持 /LANG= 参数覆盖
+    StrCpy $0 ""
+    ${GetOptions} $CMDLINE "/LANG=" $0
+    ${If} $0 != "1033"
+    ${AndIf} $0 != "2052"
+        ReadRegStr $0 HKCU "${APP_KEY}" "InstallerLanguage"
+    ${EndIf}
+    ${If} $0 != "1033"
+    ${AndIf} $0 != "2052"
+        StrCpy $0 "1033"
+    ${EndIf}
+    StrCpy $LANGUAGE $0
 FunctionEnd
 
 Function un.DataPageCreate
-    !insertmacro MUI_HEADER_TEXT "卸载 Nov ${APP_VERSION}" "确认卸载并选择是否保留个人数据"
+    !insertmacro MUI_HEADER_TEXT "$(LANG_UNINST_HEADER_TITLE)" "$(LANG_UNINST_HEADER_SUBTITLE)"
     nsDialogs::Create 1018
     Pop $DataDialog
     ${If} $DataDialog == error
         Abort
     ${EndIf}
 
-    ${NSD_CreateLabel} 0 0 100% 16u "Nov 的程序文件、快捷方式与卸载入口将被移除。"
+    ${NSD_CreateLabel} 0 0 100% 16u "$(LANG_UNINST_LABEL)"
     Pop $0
 
-    ${NSD_CreateCheckbox} 0 28u 100% 14u "同时删除个人数据（设置、生词本、历史记录与语音缓存）"
+    ${NSD_CreateCheckbox} 0 28u 100% 14u "$(LANG_UNINST_DELETE_DATA)"
     Pop $DataCheck
 
-    ${NSD_CreateLabel} 0 56u 100% 36u "个人数据保存在当前用户的应用数据目录中，不勾选将完整保留，下次安装 Nov 后可以继续使用。"
+    ${NSD_CreateLabel} 0 56u 100% 36u "$(LANG_UNINST_NOTE)"
     Pop $0
 
     GetDlgItem $0 $HWNDPARENT 1
-    SendMessage $0 ${WM_SETTEXT} 0 "STR:卸载"
+    SendMessage $0 ${WM_SETTEXT} 0 "STR:$(LANG_UNINST_BTN)"
 
     nsDialogs::Show
 FunctionEnd
@@ -268,6 +392,7 @@ Section "Uninstall"
     Delete "$DESKTOP\Nov.lnk"
     Delete "$SMPROGRAMS\Nov.lnk"
     Delete "$SMPROGRAMS\卸载 Nov.lnk"
+    Delete "$SMPROGRAMS\Uninstall Nov.lnk"
     RMDir /r "$SMPROGRAMS\Nov"
 
     DeleteRegKey HKCU "${UNINST_KEY}"
