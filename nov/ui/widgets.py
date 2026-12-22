@@ -5,8 +5,18 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette, QPen
-from PySide6.QtWidgets import QLabel, QMenu, QMessageBox, QPushButton, QSizePolicy, QWidget
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QPushButton,
+    QSizePolicy,
+    QStyle,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..i18n import t
 from ..icons import icon_pixmap
@@ -14,31 +24,45 @@ from . import theme
 from .theme import make_font
 
 
-def style_message_box(box: QMessageBox, primary: QPushButton | None = None, danger: bool = False) -> None:
-    """显式设置消息框配色，避免跟随系统深色模式时出现黑底深字看不清的问题。"""
-    box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-    pal = box.palette()
-    pal.setColor(QPalette.ColorRole.Window, QColor(theme.SURFACE))
-    pal.setColor(QPalette.ColorRole.WindowText, QColor(theme.TEXT))
-    pal.setColor(QPalette.ColorRole.Text, QColor(theme.TEXT))
-    pal.setColor(QPalette.ColorRole.Button, QColor(theme.SURFACE))
-    pal.setColor(QPalette.ColorRole.ButtonText, QColor(theme.STRONG_TEXT))
-    box.setPalette(pal)
-    if primary is not None:
-        primary.setObjectName("primaryActionDanger" if danger else "primaryAction")
-    hover = QColor(theme.RED).darker(112).name()
-    box.setStyleSheet(
-        f"""
-QMessageBox {{
+class MessageDialog(QDialog):
+    """应用内主题消息对话框；不触发系统提示音，配色随当前主题。"""
+
+    def __init__(
+        self,
+        parent: QWidget | None,
+        title: str,
+        message: str,
+        *,
+        icon: str = "warning",
+        confirm_text: str = "",
+        cancel_text: str = "",
+        danger: bool = False,
+        default_confirm: bool = False,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.WindowTitleHint
+            | Qt.WindowType.WindowCloseButtonHint
+        )
+        self.setModal(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setMinimumWidth(380)
+
+        hover = QColor(theme.RED).darker(112).name()
+        self.setStyleSheet(
+            f"""
+QDialog {{
     background-color: {theme.SURFACE};
     color: {theme.TEXT};
 }}
-QMessageBox QLabel {{
+QLabel#dialogMessage {{
     color: {theme.TEXT};
     background: transparent;
     font-size: 13px;
 }}
-QMessageBox QPushButton {{
+QPushButton {{
     background-color: {theme.SURFACE};
     color: {theme.STRONG_TEXT};
     border: 1px solid {theme.BORDER_STRONG};
@@ -48,48 +72,119 @@ QMessageBox QPushButton {{
     font-size: 13px;
     font-weight: 600;
 }}
-QMessageBox QPushButton:hover {{
+QPushButton:hover {{
     background-color: {theme.SURFACE_HOVER};
 }}
-QMessageBox QPushButton:pressed {{
+QPushButton:pressed {{
     background-color: {theme.SURFACE_2};
 }}
-QMessageBox QPushButton#primaryActionDanger {{
+QPushButton#dialogConfirmDanger {{
     background-color: {theme.RED};
     border: 1px solid {theme.RED};
     color: #FFFFFF;
 }}
-QMessageBox QPushButton#primaryActionDanger:hover {{
+QPushButton#dialogConfirmDanger:hover {{
     background-color: {hover};
     border-color: {hover};
 }}
-QMessageBox QPushButton#primaryAction {{
+QPushButton#dialogConfirm {{
     background-color: {theme.PRIMARY};
     border: 1px solid {theme.PRIMARY};
     color: {theme.ON_PRIMARY};
 }}
-QMessageBox QPushButton#primaryAction:hover {{
+QPushButton#dialogConfirm:hover {{
     background-color: {theme.PRIMARY_DEEP};
     border-color: {theme.PRIMARY_DEEP};
 }}
 """
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 18)
+        layout.setSpacing(18)
+
+        row = QHBoxLayout()
+        row.setSpacing(14)
+        icon_label = QLabel()
+        icon_label.setFixedSize(32, 32)
+        pixmap_name = (
+            QStyle.StandardPixmap.SP_MessageBoxWarning
+            if icon == "warning"
+            else QStyle.StandardPixmap.SP_MessageBoxInformation
+        )
+        icon_label.setPixmap(self.style().standardIcon(pixmap_name).pixmap(28, 28))
+        icon_label.setStyleSheet("background: transparent; border: none;")
+        row.addWidget(icon_label, 0, Qt.AlignmentFlag.AlignTop)
+
+        message_label = QLabel(message)
+        message_label.setObjectName("dialogMessage")
+        message_label.setWordWrap(True)
+        message_label.setTextFormat(Qt.TextFormat.PlainText)
+        message_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        message_label.setMinimumWidth(300)
+        message_label.setMaximumWidth(460)
+        row.addWidget(message_label, 1)
+        layout.addLayout(row)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addStretch(1)
+        cancel_btn = QPushButton(cancel_text or t("取消"))
+        cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        cancel_btn.setAutoDefault(False)
+        cancel_btn.clicked.connect(self.reject)
+        buttons.addWidget(cancel_btn)
+
+        confirm_btn = QPushButton(confirm_text or t("确认删除"))
+        confirm_btn.setObjectName("dialogConfirmDanger" if danger else "dialogConfirm")
+        confirm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        confirm_btn.setAutoDefault(False)
+        confirm_btn.clicked.connect(self.accept)
+        buttons.addWidget(confirm_btn)
+        layout.addLayout(buttons)
+
+        default_btn = confirm_btn if default_confirm else cancel_btn
+        default_btn.setDefault(True)
+        default_btn.setFocus()
+        self.resize(self.sizeHint())
+
+
+def show_message_dialog(
+    parent: QWidget | None,
+    title: str,
+    message: str,
+    *,
+    icon: str = "warning",
+    confirm_text: str = "",
+    cancel_text: str = "",
+    danger: bool = False,
+    default_confirm: bool = False,
+) -> bool:
+    dlg = MessageDialog(
+        parent,
+        title,
+        message,
+        icon=icon,
+        confirm_text=confirm_text,
+        cancel_text=cancel_text,
+        danger=danger,
+        default_confirm=default_confirm,
     )
+    return dlg.exec() == QDialog.DialogCode.Accepted
 
 
 def confirm_delete(parent: QWidget | None, title: str, message: str, confirm_text: str | None = None) -> bool:
     """危险操作前的二次确认对话框；只有点击确认按钮才返回 True。"""
-    box = QMessageBox(parent)
-    box.setIcon(QMessageBox.Icon.Warning)
-    box.setWindowTitle(title)
-    box.setText(message)
-    box.setTextFormat(Qt.TextFormat.PlainText)
-    confirm_btn = box.addButton(confirm_text or t("确认删除"), QMessageBox.ButtonRole.DestructiveRole)
-    cancel_btn = box.addButton(t("取消"), QMessageBox.ButtonRole.RejectRole)
-    box.setDefaultButton(cancel_btn)
-    box.setEscapeButton(cancel_btn)
-    style_message_box(box, confirm_btn, danger=True)
-    box.exec()
-    return box.clickedButton() is confirm_btn
+    return show_message_dialog(
+        parent,
+        title,
+        message,
+        icon="warning",
+        confirm_text=confirm_text or t("确认删除"),
+        cancel_text=t("取消"),
+        danger=True,
+        default_confirm=False,
+    )
 
 
 def enable_text_selection(root: QWidget) -> None:

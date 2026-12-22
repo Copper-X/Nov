@@ -12,7 +12,7 @@ import time
 
 from PySide6.QtCore import QObject, QPoint, QTimer, QUrl, Signal
 from PySide6.QtGui import QCursor, QDesktopServices
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from . import __version__ as APP_VERSION
 from .async_utils import AsyncRunner
@@ -28,7 +28,7 @@ from .storage import HistoryStore, VocabStore
 from .ui import theme as ui_theme
 from .ui.main_window import MainWindow
 from .ui.popup import SelectionPopup
-from .ui.widgets import style_message_box
+from .ui.widgets import show_message_dialog
 
 log = logging.getLogger(__name__)
 
@@ -524,18 +524,17 @@ class AppController(QObject):
             if not self.main_window.isVisible():
                 self.show_main()
             self._set_ready_status(release.version)
-            box = QMessageBox(self.main_window)
-            box.setWindowTitle(t("发现新版本"))
-            box.setIcon(QMessageBox.Icon.Information)
-            box.setText(
-                t("新版本 v{version} 已下载完成，是否立即更新并重启 Nov？").format(version=release.version)
+            accepted = show_message_dialog(
+                self.main_window,
+                t("发现新版本"),
+                t("新版本 v{version} 已下载完成，是否立即更新并重启 Nov？").format(version=release.version),
+                icon="info",
+                confirm_text=t("立即更新"),
+                cancel_text=t("稍后"),
+                danger=False,
+                default_confirm=True,
             )
-            update_btn = box.addButton(t("立即更新"), QMessageBox.ButtonRole.AcceptRole)
-            box.addButton(t("稍后"), QMessageBox.ButtonRole.RejectRole)
-            box.setDefaultButton(update_btn)
-            style_message_box(box, update_btn)
-            box.exec()
-            if box.clickedButton() is update_btn:
+            if accepted:
                 self.apply_pending_update()
             else:
                 # 保留已下载的安装包，之后可点击“立即更新”再次选择安装
