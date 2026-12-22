@@ -5,13 +5,75 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QLabel, QMenu, QMessageBox, QSizePolicy, QWidget
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtWidgets import QLabel, QMenu, QMessageBox, QPushButton, QSizePolicy, QWidget
 
 from ..i18n import t
 from ..icons import icon_pixmap
 from . import theme
 from .theme import make_font
+
+
+def style_message_box(box: QMessageBox, primary: QPushButton | None = None, danger: bool = False) -> None:
+    """显式设置消息框配色，避免跟随系统深色模式时出现黑底深字看不清的问题。"""
+    box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    pal = box.palette()
+    pal.setColor(QPalette.ColorRole.Window, QColor(theme.SURFACE))
+    pal.setColor(QPalette.ColorRole.WindowText, QColor(theme.TEXT))
+    pal.setColor(QPalette.ColorRole.Text, QColor(theme.TEXT))
+    pal.setColor(QPalette.ColorRole.Button, QColor(theme.SURFACE))
+    pal.setColor(QPalette.ColorRole.ButtonText, QColor(theme.STRONG_TEXT))
+    box.setPalette(pal)
+    if primary is not None:
+        primary.setObjectName("primaryActionDanger" if danger else "primaryAction")
+    hover = QColor(theme.RED).darker(112).name()
+    box.setStyleSheet(
+        f"""
+QMessageBox {{
+    background-color: {theme.SURFACE};
+    color: {theme.TEXT};
+}}
+QMessageBox QLabel {{
+    color: {theme.TEXT};
+    background: transparent;
+    font-size: 13px;
+}}
+QMessageBox QPushButton {{
+    background-color: {theme.SURFACE};
+    color: {theme.STRONG_TEXT};
+    border: 1px solid {theme.BORDER_STRONG};
+    border-radius: 8px;
+    padding: 6px 18px;
+    min-width: 76px;
+    font-size: 13px;
+    font-weight: 600;
+}}
+QMessageBox QPushButton:hover {{
+    background-color: {theme.SURFACE_HOVER};
+}}
+QMessageBox QPushButton:pressed {{
+    background-color: {theme.SURFACE_2};
+}}
+QMessageBox QPushButton#primaryActionDanger {{
+    background-color: {theme.RED};
+    border: 1px solid {theme.RED};
+    color: #FFFFFF;
+}}
+QMessageBox QPushButton#primaryActionDanger:hover {{
+    background-color: {hover};
+    border-color: {hover};
+}}
+QMessageBox QPushButton#primaryAction {{
+    background-color: {theme.PRIMARY};
+    border: 1px solid {theme.PRIMARY};
+    color: {theme.ON_PRIMARY};
+}}
+QMessageBox QPushButton#primaryAction:hover {{
+    background-color: {theme.PRIMARY_DEEP};
+    border-color: {theme.PRIMARY_DEEP};
+}}
+"""
+    )
 
 
 def confirm_delete(parent: QWidget | None, title: str, message: str, confirm_text: str | None = None) -> bool:
@@ -25,6 +87,7 @@ def confirm_delete(parent: QWidget | None, title: str, message: str, confirm_tex
     cancel_btn = box.addButton(t("取消"), QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(cancel_btn)
     box.setEscapeButton(cancel_btn)
+    style_message_box(box, confirm_btn, danger=True)
     box.exec()
     return box.clickedButton() is confirm_btn
 

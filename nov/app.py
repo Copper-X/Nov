@@ -28,6 +28,7 @@ from .storage import HistoryStore, VocabStore
 from .ui import theme as ui_theme
 from .ui.main_window import MainWindow
 from .ui.popup import SelectionPopup
+from .ui.widgets import style_message_box
 
 log = logging.getLogger(__name__)
 
@@ -532,6 +533,7 @@ class AppController(QObject):
             update_btn = box.addButton(t("立即更新"), QMessageBox.ButtonRole.AcceptRole)
             box.addButton(t("稍后"), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(update_btn)
+            style_message_box(box, update_btn)
             box.exec()
             if box.clickedButton() is update_btn:
                 self.apply_pending_update()
