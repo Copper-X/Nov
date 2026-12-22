@@ -6,7 +6,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QRectF, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -36,15 +36,23 @@ def _elide(text: str, pixel_width: int, font: QFont) -> str:
     return fm.elidedText(" ".join(str(text or "").split()), Qt.TextElideMode.ElideRight, pixel_width)
 
 
+def _wrapped_height(text: str, width: int, font: QFont) -> int:
+    """计算自动换行文本在指定宽度下的实际高度（用于动态行高，完整展示长句）。"""
+    fm = QFontMetrics(font)
+    flags = int(Qt.TextFlag.TextWordWrap) | int(Qt.AlignmentFlag.AlignLeft)
+    return max(fm.height(), fm.boundingRect(QRect(0, 0, max(1, width), 100000), flags, text).height())
+
+
 class VocabRow(QFrame):
     clicked = Signal(str)
+
+    TEXT_COL_W = 212
 
     def __init__(self, item: dict, selected: bool = False, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.item = item
         self._selected = selected
         self._hover = False
-        self.setFixedHeight(62)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
@@ -56,22 +64,33 @@ class VocabRow(QFrame):
         left_col.setContentsMargins(0, 0, 0, 0)
         left_col.setSpacing(2)
         word_font = make_font(14, QFont.Weight.DemiBold)
-        self._word = QLabel(_elide(item["text"], 214, word_font))
+        word_text = str(item["text"] or "")
+        self._word = QLabel(word_text)
         self._word.setFont(word_font)
+        self._word.setWordWrap(True)
+        self._word.setTextFormat(Qt.TextFormat.PlainText)
         self._word.setStyleSheet(f"color: {theme.INK}; background: transparent;")
-        self._word.setFixedWidth(220)
-        self._word.setToolTip(item["text"])
+        self._word.setFixedWidth(self.TEXT_COL_W)
+        self._word.setToolTip(word_text)
+        word_h = _wrapped_height(word_text, self.TEXT_COL_W, word_font)
+        self._word.setFixedHeight(word_h)
         left_col.addWidget(self._word)
 
         translation = item.get("translation") or ""
         preview_font = make_font(11.5)
-        preview_text = _elide(translation, 214, preview_font) if translation else t("暂无译文 · 点击查词")
+        preview_text = translation if translation else t("暂无译文 · 点击查词")
         self._preview = QLabel(preview_text)
         self._preview.setFont(preview_font)
+        self._preview.setWordWrap(bool(translation))
+        self._preview.setTextFormat(Qt.TextFormat.PlainText)
         self._preview.setStyleSheet(f"color: {theme.MUTED if translation else theme.SUBTLE}; background: transparent;")
-        self._preview.setFixedWidth(220)
+        self._preview.setFixedWidth(self.TEXT_COL_W)
+        preview_h = _wrapped_height(translation, self.TEXT_COL_W, preview_font) if translation else QFontMetrics(preview_font).height()
+        self._preview.setFixedHeight(preview_h)
         self._preview.setToolTip(translation)
         left_col.addWidget(self._preview)
+        content_h = word_h + 2 + preview_h
+        self.setFixedHeight(max(62, content_h + 16))
         h.addLayout(left_col)
         h.addStretch(1)
 
@@ -450,9 +469,8 @@ class VocabPage(QWidget):
 
     def _refresh_current_item_header(self, item: dict) -> None:
         text = item["text"]
-        shown = text if len(text) <= 60 else text[:57].rstrip() + "…"
-        self._word_label.setText(shown)
-        size = 22 if len(shown) <= 24 else (19 if len(shown) <= 40 else 16)
+        self._word_label.setText(text)
+        size = 22 if len(text) <= 24 else (19 if len(text) <= 40 else 16)
         self._word_label.setFont(make_font(size, QFont.Weight.Bold))
         lang_code = canonical_lang(item.get("lang"))
         self._meta_chip.setText(localized_language_label(lang_code) if lang_code else t("未识别语言"))
@@ -467,6 +485,12 @@ class VocabPage(QWidget):
         self._detail_stack.setCurrentIndex(1)
 
         text = item["text"]
+        # 选中条目后提前合成语音，点击「朗读」时立即播放
+        try:
+            speak_lang = canonical_lang(item.get("lang")) or canonical_lang(detect_language(text)) or "en"
+            self._speech.prepare(text, speak_lang)
+        except Exception:  # noqa: BLE001
+            pass
         if not force and text in self._dict_cache:
             self._detail_entry = self._dict_cache[text]
             self._detail_loading = False
@@ -708,7 +732,10 @@ class VocabPage(QWidget):
         if item is None:
             return
         text = item["text"]
-        if self._speech.is_active and self._speaking_text == text:
+        if self._speaking_text == text and self._speech.is_active:
+            if self._speech.state == "loading":
+                # 正在准备语音：不打断，准备完成后会自动开始播放
+                return
             self._speech.stop()
             self._speaking_text = ""
             return

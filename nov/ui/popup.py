@@ -51,7 +51,7 @@ CARD_W = 424
 INNER_W = 388
 TOOLBAR_H = 64
 SCROLL_MAX_H = 330
-TRANSLATION_RESULT_MAX_H = 300
+TRANSLATION_RESULT_MAX_H = 340
 
 
 def _tool_button_width(label: str) -> int:
@@ -84,6 +84,13 @@ def _single_line(text: str, limit: int) -> str:
     if len(compact) > limit:
         return compact[:limit].rstrip() + "…"
     return compact
+
+
+def _wrapped_height(text: str, width: int, font: QFont) -> int:
+    """计算自动换行文本在指定宽度下的实际高度。"""
+    fm = QFontMetrics(font)
+    flags = int(Qt.TextFlag.TextWordWrap) | int(Qt.AlignmentFlag.AlignLeft)
+    return max(fm.height(), fm.boundingRect(QRect(0, 0, max(1, width), 100000), flags, text).height())
 
 
 def _section_label(text: str) -> QLabel:
@@ -490,36 +497,136 @@ class TranslationView(QWidget):
         self._result_text = ""
         self._set_body(self._loading_widget())
 
+    def _build_knowledge_card(self, result: TranslationResult, width: int) -> tuple[QWidget, int]:
+        """构建「关键知识点」卡片：固定短语、固定搭配、固定句型与语法结构。"""
+        card = QFrame()
+        card.setObjectName("knowledgeCard")
+        card.setStyleSheet(
+            f"QFrame#knowledgeCard {{ background-color: {theme.SOURCE_BOX_BG}; "
+            f"border: 1px solid {theme.SOURCE_BOX_BORDER}; border-radius: 11px; }}"
+        )
+        card.setFixedWidth(width)
+        margin_lr = 12
+        content_w = width - margin_lr * 2
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(margin_lr, 9, margin_lr, 10)
+        layout.setSpacing(7)
+
+        title_font = make_font(11, QFont.Weight.DemiBold)
+        header = QWidget()
+        header.setStyleSheet("background: transparent; border: none;")
+        header.setFixedHeight(16)
+        hl = QHBoxLayout(header)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.setSpacing(6)
+        title = QLabel(t("关键知识点"))
+        title.setFont(title_font)
+        title.setStyleSheet(f"color: {theme.SUBTLE}; background: transparent; border: none;")
+        hl.addWidget(title)
+        if result.knowledge_from_translation:
+            hint = QLabel(t("来自译文"))
+            hint.setFont(make_font(10.5))
+            hint.setStyleSheet(f"color: {theme.SUBTLE}; background: transparent; border: none;")
+            hl.addWidget(hint)
+        hl.addStretch(1)
+        layout.addWidget(header)
+
+        chip_font = make_font(10, QFont.Weight.DemiBold)
+        phrase_font = make_font(12.5, QFont.Weight.DemiBold)
+        note_font = make_font(11.5)
+        for point in result.knowledge:
+            item = QWidget()
+            item.setStyleSheet("background: transparent; border: none;")
+            il = QVBoxLayout(item)
+            il.setContentsMargins(0, 0, 0, 0)
+            il.setSpacing(2)
+
+            top_row = QWidget()
+            top_row.setStyleSheet("background: transparent; border: none;")
+            tr = QHBoxLayout(top_row)
+            tr.setContentsMargins(0, 0, 0, 0)
+            tr.setSpacing(6)
+            chip_text = t(point.category)
+            chip = QLabel(chip_text)
+            chip.setFont(chip_font)
+            chip.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            chip_w = QFontMetrics(chip_font).horizontalAdvance(chip_text) + 14
+            chip.setFixedSize(chip_w, 18)
+            chip.setStyleSheet(
+                f"background-color: {theme.PRIMARY_SOFT}; color: {theme.PRIMARY_DEEP}; "
+                "border-radius: 5px; border: none;"
+            )
+            tr.addWidget(chip, 0, Qt.AlignmentFlag.AlignTop)
+            phrase_w = max(60, content_w - chip_w - 6)
+            phrase = QLabel(point.text)
+            phrase.setFont(phrase_font)
+            phrase.setWordWrap(True)
+            phrase.setTextFormat(Qt.TextFormat.PlainText)
+            phrase.setFixedWidth(phrase_w)
+            phrase.setStyleSheet(f"color: {theme.INK}; background: transparent; border: none;")
+            phrase_h = max(18, _wrapped_height(point.text, phrase_w, phrase_font))
+            phrase.setFixedHeight(phrase_h)
+            tr.addWidget(phrase, 0, Qt.AlignmentFlag.AlignTop)
+            tr.addStretch(1)
+            top_row.setFixedHeight(max(18, phrase_h))
+            il.addWidget(top_row)
+
+            note = QLabel(point.note)
+            note.setFont(note_font)
+            note.setWordWrap(True)
+            note.setTextFormat(Qt.TextFormat.PlainText)
+            note.setFixedWidth(content_w)
+            note.setFixedHeight(_wrapped_height(point.note, content_w, note_font))
+            note.setStyleSheet(f"color: {theme.TEXT}; background: transparent; border: none;")
+            il.addWidget(note)
+            layout.addWidget(item)
+
+        layout.activate()
+        card_h = card.sizeHint().height()
+        card.setFixedHeight(card_h)
+        return card, card_h
+
+    def _build_result_content(self, result: TranslationResult, width: int) -> tuple[QWidget, int]:
+        container = QWidget()
+        container.setStyleSheet("background: transparent; border: none;")
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        result_font = make_font(16, QFont.Weight.Medium)
+        result_font.setPixelSize(16)
+        label = QLabel(result.text)
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        label.setCursor(Qt.CursorShape.IBeamCursor)
+        label.setFont(result_font)
+        label.setStyleSheet(f"color: {theme.INK}; background: transparent; border: none;")
+        label.setFixedWidth(width)
+        text_h = _wrapped_height(result.text, width, result_font)
+        label.setFixedHeight(text_h)
+        layout.addWidget(label)
+        total_h = text_h
+
+        if result.knowledge:
+            card, card_h = self._build_knowledge_card(result, width)
+            layout.addWidget(card)
+            total_h += 10 + card_h
+
+        container.setFixedWidth(width)
+        container.setFixedHeight(total_h)
+        return container, total_h
+
     def set_result(self, result: TranslationResult, source_label: str, target_lang: str) -> None:
         resolved_source = source_label or (
             localized_language_label(result.source_lang) if canonical_lang(result.source_lang) else t("自动识别")
         )
         self._set_languages(resolved_source, canonical_lang(result.target_lang) or target_lang or self._target_lang)
         self._result_text = result.text
-        label = QLabel(result.text)
-        label.setWordWrap(True)
-        label.setTextFormat(Qt.TextFormat.PlainText)
-        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        label.setCursor(Qt.CursorShape.IBeamCursor)
-        result_font = make_font(16, QFont.Weight.Medium)
-        result_font.setPixelSize(16)
-        label.setFont(result_font)
-        label.setStyleSheet(f"color: {theme.INK}; background: transparent;")
-        fm = QFontMetrics(result_font)
-        wrap_flags = int(Qt.AlignmentFlag.AlignLeft) | int(Qt.TextFlag.TextWordWrap)
-        natural_h = fm.boundingRect(QRect(0, 0, INNER_W, 100000), wrap_flags, result.text).height()
-        if natural_h > TRANSLATION_RESULT_MAX_H:
-            # 长段落译文放进滚动区，避免弹窗高度超过屏幕
-            text_w = INNER_W - 12
-            inner_h = fm.boundingRect(QRect(0, 0, text_w, 100000), wrap_flags, result.text).height() + 4
-            label.setFixedWidth(text_w)
-            host = QWidget()
-            host.setStyleSheet("background: transparent;")
-            h_layout = QVBoxLayout(host)
-            h_layout.setContentsMargins(0, 0, 12, 0)
-            h_layout.setSpacing(0)
-            h_layout.addWidget(label)
-            host.setFixedSize(INNER_W, inner_h)
+        content, content_h = self._build_result_content(result, INNER_W)
+        if content_h > TRANSLATION_RESULT_MAX_H:
+            # 内容较长（长译文或知识点较多）时放进滚动区，避免弹窗高度超过屏幕
+            content, content_h = self._build_result_content(result, INNER_W - 12)
             scroll = QScrollArea()
             scroll.setFrameShape(QFrame.Shape.NoFrame)
             scroll.setWidgetResizable(False)
@@ -527,13 +634,12 @@ class TranslationView(QWidget):
             scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
             scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
             scroll.viewport().setStyleSheet("background: transparent;")
-            scroll.setWidget(host)
+            scroll.setWidget(content)
             scroll.setFixedWidth(INNER_W)
-            scroll.setFixedHeight(min(inner_h, TRANSLATION_RESULT_MAX_H))
+            scroll.setFixedHeight(min(content_h, TRANSLATION_RESULT_MAX_H))
             self._set_body(scroll)
         else:
-            label.setFixedWidth(INNER_W)
-            self._set_body(label)
+            self._set_body(content)
         source_text = (
             t(" · 自动识别为 {lang}").format(lang=localized_language_label(result.source_lang)) if result.source_lang else ""
         )
@@ -1168,8 +1274,19 @@ class SelectionPopup(QWidget):
         for key in ("translate", "lookup"):
             self._buttons[key].set_state(active=(key == action))
 
-    def _set_read_button(self, active: bool) -> None:
+    def _set_read_button(self, active: bool, loading: bool = False) -> None:
         btn = self._buttons["read"]
+        if active and loading:
+            btn.set_state(
+                label=t("准备中"),
+                icon_name="volume",
+                active=True,
+                active_icon="volume",
+                active_color=theme.PRIMARY_DEEP,
+                active_bg=theme.PRIMARY_SOFT,
+            )
+            btn.setToolTip(t("正在准备语音…"))
+            return
         btn.set_state(
             label=t("停止") if active else t("朗读"),
             icon_name="volume_x" if active else "volume",
@@ -1224,6 +1341,11 @@ class SelectionPopup(QWidget):
         self._detected_lang = detect_language(clean)
         self._translate_target = None
         self._anchor = QPoint(int(anchor.x()), int(anchor.y()))
+        # 提前在后台合成语音，用户点击「朗读」时即可立即播放
+        try:
+            self._speech.prepare(clean, canonical_lang(self._detected_lang) or "en")
+        except Exception:  # noqa: BLE001
+            pass
         self._placement = "below"
         self._manual_pos = None
         self._dragging = False
@@ -1410,23 +1532,32 @@ class SelectionPopup(QWidget):
 
     # ------------------------------------------------------------------ read aloud
     def _toggle_read(self) -> None:
-        if self._speech_owner == "popup" and self._speech.is_active:
-            self._speech.stop()
+        if not self._text:
             return
         lang = canonical_lang(self._detected_lang)
         if not lang:
             self._detected_lang = detect_language(self._text)
             lang = canonical_lang(self._detected_lang)
+        if self._speech_owner == "popup":
+            state = self._speech.state
+            if state == "playing":
+                self._speech.stop()
+                return
+            if state == "loading":
+                # 正在准备语音：不打断当前任务，准备好后会自动开始播放
+                return
         self._speech_owner = "popup"
-        self._set_read_button(True)
+        self._set_read_button(True, loading=True)
         self._speech.speak(self._text, lang or "en")
         self.activity.emit("read", "")
 
     def _on_speech_state(self, state: str) -> None:
         owner = self._speech_owner
         if owner == "popup":
-            if state in ("loading", "playing"):
-                self._set_read_button(True)
+            if state == "loading":
+                self._set_read_button(True, loading=True)
+            elif state == "playing":
+                self._set_read_button(True, loading=False)
             elif state in ("stopped", "error"):
                 self._set_read_button(False)
                 self._speech_owner = None

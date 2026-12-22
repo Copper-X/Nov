@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import html
 import http.cookiejar
 import json
@@ -25,6 +25,7 @@ from ..languages import (
     language_english,
     target_join_separator,
 )
+from .knowledge import KnowledgePoint, analyze_english_sentence, pick_english_text
 from .usage import TokenUsage, parse_usage
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,8 @@ class TranslationResult:
     usage: TokenUsage | None = None
     from_cache: bool = False
     model: str = ""
+    knowledge: list[KnowledgePoint] = field(default_factory=list)
+    knowledge_from_translation: bool = False
 
 
 def _split_units(paragraph: str, limit: int) -> list[str]:
@@ -436,14 +439,19 @@ class TranslationService:
             source = canonical_lang(raw_detected) or ""
             if not source and canonical_lang(local_detected):
                 source = canonical_lang(local_detected) or ""
+            translated_text = translated.strip()
+            knowledge_text, from_translation = pick_english_text(clean, translated_text, source, target_code)
+            knowledge = analyze_english_sentence(knowledge_text) if knowledge_text else []
             return TranslationResult(
-                text=translated.strip(),
+                text=translated_text,
                 provider=provider,
                 source_lang=source,
                 target_lang=target_code,
                 detected=bool(source),
                 usage=usage,
                 model=model,
+                knowledge=knowledge,
+                knowledge_from_translation=from_translation,
             )
 
         # 1) 可选的 AI 增强翻译
