@@ -4,6 +4,8 @@
 
 <h1 align="center">Nov</h1>
 
+<p align="center">一款面向 Windows 的桌面工具。</p>
+
 <p align="center">
   <a href="https://github.com/Copper-X/Nov/releases/latest">下载最新版本</a> ·
   <a href="LICENSE">MIT 许可证</a>
