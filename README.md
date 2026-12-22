@@ -4,123 +4,27 @@
 
 <h1 align="center">Nov</h1>
 
-<p align="center">一款面向 Windows 的桌面工具。</p>
-
 <p align="center">
-  <a href="https://github.com/Copper-X/Nov/releases/latest">下载最新版本</a> ·
-  <a href="https://github.com/Copper-X/Nov/releases">发布记录</a> ·
-  <a href="#开发与运行">开发与运行</a> ·
+  <a href="https://github.com/Copper-X/Nov/releases/latest">下载最新版本 / Download</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
 
 ---
 
-## 简介
+## 中文介绍
 
-**Nov** 是一款原生 Windows 桌面应用。划选任意窗口中的文字即可呼出弹窗，进行快速翻译、查词与朗读；内置 AI 增强翻译与语音播报，支持多种界面语言，并支持基于 GitHub Releases 的自动更新。
+**Nov（十一月）** 是一款轻巧的 Windows 桌面翻译与查词工具。在任意窗口中选中文字，即可呼出弹窗快速翻译、查词和朗读；翻译句子时还会提示句中的固定短语与重点语法结构。它支持多语言界面、AI 增强翻译、生词本与历史记录，所有个人数据仅保存在本机。
 
-所有个人数据仅保存在本机，不会上传到任何服务器。
+## English
 
-## 主要功能
+**Nov** is a lightweight Windows desktop app for translation and dictionary lookup. Select text in any window to bring up a popup for instant translation, word lookup, and pronunciation; translated sentences also come with key phrases and grammar notes. It features a multilingual interface, optional AI-powered translation, a vocabulary notebook, and local-only data storage.
 
-### 划选翻译与查词
-- 选中文字后自动呼出翻译弹窗，支持翻译、词典释义、朗读、复制与保存到生词本
-- 支持中文、英文等主流语言自动识别与互译
-- 翻译句子后自动提示句中涉及的固定短语、固定搭配、固定句型与重点语法结构，并附中文讲解
+## 下载与安装 / Download & Install
 
-### 生词本与历史记录
-- 收录查过的单词与句子，支持词条管理、搜索与导出可读的 HTML 页面
-- 生词本列表长句以单行省略显示，点击后右侧详情页完整展示收藏的句子与译文
-- 自动保存划选、翻译、查询与朗读历史，支持搜索与按动作筛选
+从 [Releases](https://github.com/Copper-X/Nov/releases/latest) 下载最新压缩包，解压后运行 `InstallNov.exe`（Windows 10 / 11，64 位）。
 
-### 语音朗读
-- 选中文字后即在后台预热语音，点击朗读立即播放；重复点击不会打断正在准备的语音，准备好后自动开始朗读
-- 优先使用 Edge 在线自然语音，离线或失败时自动回退到 Windows 本地语音
+Download the latest zip from [Releases](https://github.com/Copper-X/Nov/releases/latest), extract it, and run `InstallNov.exe` (Windows 10 / 11, 64-bit).
 
-### AI 增强翻译
-- 支持 OpenAI 兼容接口（OpenAI、DeepSeek、智谱 GLM、本地 Ollama 等）
-- 显示每次 Token 用量
+## License
 
-### 多语言界面
-- 界面语言：简体中文、繁體中文、English、日本語、한국어、Deutsch、Русский、Français
-- 目标语言（翻译成的语言）可在设置页自由选择；翻译时自动检测源语言，点击翻译弹窗中的目标语言即可切换译成其他语言
-
-### 自动更新
-- 启动后自动在后台检查 GitHub Releases 新版本（`Copper-X/Nov`）
-- 发现新版本后在后台下载，完成后弹窗提示「立即更新 / 稍后」
-- 点击「立即更新」自动覆盖安装并重启 Nov
-- 也可以在「设置 → 软件更新」中手动点击「检查更新」
-
-## 下载与安装
-
-1. 打开 [Releases](https://github.com/Copper-X/Nov/releases/latest) 页面。
-2. 下载最新版本的 `Nov-<版本号>-win64.zip`。
-3. 完整解压压缩包，保持 `InstallNov.exe` 与 `app` 文件夹在同一个目录中。
-4. 双击 `InstallNov.exe`，在弹出的安装窗口中选择安装位置（默认 `%LOCALAPPDATA%\Programs\Nov`），可选择创建桌面快捷方式与开始菜单快捷方式。
-5. 安装完成后可以在开始菜单、Windows 搜索以及「设置 → 应用」中找到 Nov。
-6. 卸载：在开始菜单运行「卸载 Nov」，或在 Windows「设置 → 应用」中卸载。
-
-> 系统要求：Windows 10 / 11（64 位）。划选翻译、AI 翻译、自动更新与在线语音播报需要联网。
-
-## 模型配置
-
-首次使用请在设置页配置接口地址、API Key 与模型名称。兼容任何 OpenAI 格式接口，例如：
-
-- DeepSeek：`https://api.deepseek.com/v1`
-- 智谱 GLM：`https://open.bigmodel.cn/api/paas/v4`
-- 本地 Ollama：`http://localhost:11434/v1`
-
-## 隐私与数据
-
-Nov 的个人数据全部保存在本机的 `%APPDATA%\Nov` 目录中：
-
-| 文件 / 目录 | 内容 |
-| --- | --- |
-| `settings.json` | 界面设置、语言、主题、模型与 API Key 配置 |
-| `vocab.json` | 生词本 |
-| `history.json` | 划选与翻译历史 |
-| `tts_cache/` | 语音播报缓存 |
-
-## 开发与运行
-
-环境要求：Python 3.13、Windows 10 / 11（64 位）。
-
-```bat
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python main.py
-```
-
-也可以直接双击项目目录中的 `StartNov.bat` 启动；首次运行前可双击 `InstallDeps.bat` 创建虚拟环境并安装依赖。
-
-依赖见 [requirements.txt](requirements.txt)，主要包括 PySide6、edge-tts、zhconv 等。
-
-### 项目结构
-
-```text
-Nov/
-├─ main.py              程序入口
-├─ nov/                 核心代码
-│  ├─ app.py            应用控制器（主窗口、托盘、弹窗、自动更新调度）
-│  ├─ config.py         设置与模型配置
-│  ├─ capture.py        文字捕获
-│  ├─ hooks.py          全局键鼠钩子
-│  ├─ i18n.py           界面多语言
-│  ├─ icons.py          图标与应用标识
-│  ├─ languages.py      语言识别与语言列表
-│  ├─ storage.py        生词本与历史记录存储
-│  ├─ services/         翻译、语音播报、更新等服务
-│  └─ ui/               主窗口、首页、生词本、设置页、弹窗等界面
-├─ assets/              应用图标资源
-├─ installer/           NSIS 安装 / 卸载程序脚本
-├─ requirements.txt     Python 依赖
-└─ LICENSE              MIT License
-```
-
-## 开发说明
-
-本项目使用 AI 辅助开发，开发所用模型为 **DeepSeek-V4.1-Flash-1214**。
-
-## 许可证
-
-本项目基于 [MIT License](LICENSE) 开源。
+[MIT](LICENSE)
