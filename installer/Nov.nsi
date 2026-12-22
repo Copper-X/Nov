@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.9.2 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.9.3 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.9.2"
+  !define APP_VERSION "0.9.3"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."
@@ -53,7 +53,7 @@ VIAddVersionKey "LegalCopyright" "Nov"
 
 ; ---------------------------------------------------------------- 安装界面
 !define MUI_WELCOMEPAGE_TITLE "欢迎安装 Nov ${APP_VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Nov（十一月）是一款轻巧的 Windows 划词助手。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构，收藏的单词和长句都可以在生词本中完整回顾。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
+!define MUI_WELCOMEPAGE_TEXT "Nov（十一月）是一款轻巧的 Windows 桌面翻译与查词工具。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构，收藏的单词和长句都可以在生词本中完整回顾。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
 !insertmacro MUI_PAGE_WELCOME
 
 !define MUI_DIRECTORYPAGE_TEXT_TOP "请选择 Nov 的安装位置，然后点击「下一步」。"
@@ -78,7 +78,7 @@ UninstPage custom un.DataPageCreate un.DataPageLeave
 !insertmacro MUI_UNPAGE_INSTFILES
 
 !define MUI_FINISHPAGE_TITLE "Nov 已卸载"
-!define MUI_FINISHPAGE_TEXT "Nov 已从你的电脑中移除。$\r$\n$\r$\n感谢使用 Nov，欢迎随时从 GitHub 获取最新版本。"
+!define MUI_FINISHPAGE_TEXT "Nov 已从你的电脑中移除。$\r$\n$\r$\n感谢使用 Nov，期待你的再次使用。"
 !insertmacro MUI_UNPAGE_FINISH
 
 !insertmacro MUI_LANGUAGE "SimpChinese"

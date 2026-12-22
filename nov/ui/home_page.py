@@ -227,7 +227,7 @@ class HomePage(QWidget):
         left = QVBoxLayout()
         left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(4)
-        eyebrow = QLabel(t("NOV  ·  十一月  ·  划词助手"))
+        eyebrow = QLabel(t("NOV  ·  十一月"))
         eyebrow.setStyleSheet("color: rgba(255,255,255,0.74); font-size: 10.5px; font-weight: 700; letter-spacing: 1.5px;")
         title2 = QLabel(t("选中即得，翻译与查词就在指尖"))
         title2.setStyleSheet("color: #FFFFFF; font-size: 22px; font-weight: 700;")

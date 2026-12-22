@@ -88,7 +88,7 @@ class MainWindow(QWidget):
 
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setWindowTitle(t("Nov · 划词助手"))
+        self.setWindowTitle("Nov")
         self.setWindowIcon(brand_icon())
         self.setFixedSize(OUTER_W, OUTER_H)
 
