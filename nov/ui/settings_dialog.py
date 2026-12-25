@@ -21,7 +21,7 @@ from .settings_page import SettingsPage
 from .widgets import RoundIconButton, ToastLabel
 
 SHADOW = 16
-OUTER_W = 872
+OUTER_W = 654
 TITLEBAR_H = 46
 SHELL_BORDER = 2
 MIN_H = 300
@@ -126,6 +126,8 @@ class SettingsDialog(QWidget):
 
     def _fit_height(self) -> None:
         """让窗口高度紧贴当前设置内容，超出屏幕时封顶并在内部滚动。"""
+        self.layout().activate()
+        self.page._sync_column_width()
         target_h = 2 * SHADOW + TITLEBAR_H + SHELL_BORDER + self.page.preferred_height()
         target_h = max(MIN_H, target_h)
         if self._placed:
