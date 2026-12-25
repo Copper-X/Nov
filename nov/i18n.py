@@ -124,7 +124,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "自然语音": "Natural voice",
         "使用 Microsoft Edge 在线语音；关闭后使用 Windows 离线语音。": "Uses Microsoft Edge online voices; turn off for Windows offline speech.",
         "语速": "Speed",
-        "朗读选中文字与译文时的语速（0.75× – 1.50×）。": "Reading speed for selected text and translations (0.75×–1.50×).",
+        "朗读选中文字与译文时的语速（0.75× / 1.0× / 1.5×）。": "Reading speed for selected text and translations (0.75× / 1.0× / 1.5×).",
         "AI 翻译": "AI translation",
         "启用 AI 翻译": "Enable AI translation",
         "支持 OpenAI 兼容接口，配置后优先使用 AI 翻译。": "Supports OpenAI-compatible APIs; uses AI translation first when configured.",

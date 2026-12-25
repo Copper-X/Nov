@@ -133,7 +133,8 @@ def validate_settings(raw: dict[str, Any]) -> dict[str, Any]:
         rate = float(data.get("tts_rate", 1.0))
     except (TypeError, ValueError):
         rate = 1.0
-    data["tts_rate"] = max(0.75, min(1.5, round(rate, 2)))
+    # 语速仅保留三档：0.75 / 1.0 / 1.5，旧配置里的其他值取最接近的一档
+    data["tts_rate"] = min((0.75, 1.0, 1.5), key=lambda value: abs(value - rate))
 
     for key in ("ai_base_url", "ai_api_key", "ai_model"):
         data[key] = str(data.get(key) or "").strip()

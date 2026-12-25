@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QFrame,
@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QScrollArea,
     QSizePolicy,
-    QSlider,
     QVBoxLayout,
     QWidget,
 )
@@ -23,12 +22,8 @@ from ..i18n import t
 from . import theme
 from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleSwitch, confirm_delete, enable_text_selection
 
-
-def _rate_text(value: int) -> str:
-    text = f"{value / 100.0:.2f}".rstrip("0")
-    if text.endswith("."):
-        text += "0"
-    return text + "×"
+# 语速仅提供三档：0.75× / 1.0× / 1.5×
+_RATE_OPTIONS: tuple[tuple[float, str], ...] = ((0.75, "0.75×"), (1.0, "1.0×"), (1.5, "1.5×"))
 
 
 class _SectionHeader(QWidget):
@@ -141,11 +136,6 @@ class SettingsPage(QWidget):
         content_layout.addWidget(self._build_ai_card())
         content_layout.addWidget(self._build_update_card())
         content_layout.addStretch(1)
-
-        self._rate_timer = QTimer(self)
-        self._rate_timer.setSingleShot(True)
-        self._rate_timer.setInterval(260)
-        self._rate_timer.timeout.connect(self._push_rate)
 
         self._settings.changed.connect(self._on_settings_changed)
         self._load_values(self._settings.snapshot())
@@ -397,29 +387,14 @@ class SettingsPage(QWidget):
         rate_control.setStyleSheet("background: transparent;")
         rh = QHBoxLayout(rate_control)
         rh.setContentsMargins(0, 0, 0, 0)
-        rh.setSpacing(10)
-        self._rate_slider = QSlider(Qt.Orientation.Horizontal)
-        self._rate_slider.setRange(75, 150)
-        self._rate_slider.setSingleStep(5)
-        self._rate_slider.setPageStep(10)
-        self._rate_slider.setFixedWidth(180)
-        self._rate_slider.setStyleSheet(
-            "QSlider { background: transparent; }"
-            f"QSlider::groove:horizontal {{ height: 4px; background: {theme.SURFACE_2}; border-radius: 2px; }}"
-            f"QSlider::sub-page:horizontal {{ background: {theme.PRIMARY}; border-radius: 2px; }}"
-            "QSlider::handle:horizontal { width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; "
-            f"background: {theme.SURFACE}; border: 2px solid {theme.PRIMARY}; }}"
-            f"QSlider::handle:horizontal:hover {{ background: {theme.PRIMARY_SOFT}; }}"
-        )
-        self._rate_slider.valueChanged.connect(self._on_rate_changed)
-        self._rate_slider.sliderReleased.connect(self._push_rate)
-        rh.addWidget(self._rate_slider)
-        self._rate_value = QLabel("1.0×")
-        self._rate_value.setFixedWidth(46)
-        self._rate_value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._rate_value.setStyleSheet(f"color: {theme.PRIMARY_DEEP}; font-size: 13px; font-weight: 600; background: transparent;")
-        rh.addWidget(self._rate_value)
-        layout.addWidget(self._setting_row(t("语速"), t("朗读选中文字与译文时的语速（0.75× – 1.50×）。"), rate_control))
+        rh.setSpacing(8)
+        self._rate_buttons: dict[float, PillButton] = {}
+        for rate, label in _RATE_OPTIONS:
+            btn = PillButton(label, None, kind="outline", height=30, font_size=12, padding=12, min_width=58)
+            btn.clicked.connect(lambda r=rate: self._on_rate_selected(r))
+            self._rate_buttons[rate] = btn
+            rh.addWidget(btn)
+        layout.addWidget(self._setting_row(t("语速"), t("朗读选中文字与译文时的语速（0.75× / 1.0× / 1.5×）。"), rate_control))
         return card
 
     def _build_ai_card(self) -> QFrame:
@@ -652,17 +627,15 @@ class SettingsPage(QWidget):
     def _on_online_toggled(self, checked: bool) -> None:
         self._push({"tts_online": checked})
 
-    def _on_rate_changed(self, value: int) -> None:
-        self._rate_value.setText(_rate_text(value))
-        if self._loading:
-            return
-        self._rate_timer.start()
+    def _apply_rate_buttons(self, rate: float) -> None:
+        closest = min(_RATE_OPTIONS, key=lambda item: abs(item[0] - rate))[0]
+        for value, btn in self._rate_buttons.items():
+            btn.set_kind("soft" if abs(value - closest) < 1e-6 else "outline")
 
-    def _push_rate(self) -> None:
-        self._rate_timer.stop()
+    def _on_rate_selected(self, rate: float) -> None:
+        self._apply_rate_buttons(rate)
         if self._loading:
             return
-        rate = round(self._rate_slider.value() / 100.0, 2)
         if abs(rate - float(self._settings.get("tts_rate", 1.0))) > 1e-6:
             self._controller.update_settings({"tts_rate": rate})
 
@@ -838,11 +811,7 @@ class SettingsPage(QWidget):
             self._sw_online.setChecked(bool(cfg.get("tts_online", True)), emit=False)
             self._sw_ai.setChecked(bool(cfg.get("ai_enabled", False)), emit=False)
 
-            rate_int = int(round(float(cfg.get("tts_rate", 1.0)) * 100))
-            self._rate_slider.blockSignals(True)
-            self._rate_slider.setValue(rate_int)
-            self._rate_slider.blockSignals(False)
-            self._rate_value.setText(_rate_text(rate_int))
+            self._apply_rate_buttons(float(cfg.get("tts_rate", 1.0)))
 
             profiles = [p for p in cfg.get("saved_models") or [] if isinstance(p, dict)]
             if profiles:
