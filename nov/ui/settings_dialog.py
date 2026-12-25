@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QFrame,
@@ -22,7 +22,10 @@ from .widgets import RoundIconButton, ToastLabel
 
 SHADOW = 16
 OUTER_W = 872
-OUTER_H = 720
+TITLEBAR_H = 46
+SHELL_BORDER = 2
+MIN_H = 300
+SCREEN_MARGIN = 48
 
 
 class _SettingsTitleBar(QWidget):
@@ -86,7 +89,8 @@ class SettingsDialog(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setWindowTitle(t("Nov 设置"))
         self.setWindowIcon(brand_icon())
-        self.setFixedSize(OUTER_W, OUTER_H)
+        self.setFixedWidth(OUTER_W)
+        self.resize(OUTER_W, MIN_H)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(SHADOW, SHADOW, SHADOW, SHADOW)
@@ -109,19 +113,43 @@ class SettingsDialog(QWidget):
         root.setSpacing(0)
         root.addWidget(_SettingsTitleBar(self))
         self.page = SettingsPage(controller, self)
+        self.page.content_height_changed.connect(self._schedule_fit_height)
         root.addWidget(self.page, 1)
 
         self._toast = ToastLabel(self._shell)
         self._refresh_shortcut = QShortcut(QKeySequence("F5"), self)
         self._refresh_shortcut.activated.connect(self._controller.refresh_ui)
+        self._fit_height()
+
+    def _schedule_fit_height(self) -> None:
+        QTimer.singleShot(0, self._fit_height)
+
+    def _fit_height(self) -> None:
+        """让窗口高度紧贴当前设置内容，超出屏幕时封顶并在内部滚动。"""
+        target_h = 2 * SHADOW + TITLEBAR_H + SHELL_BORDER + self.page.preferred_height()
+        target_h = max(MIN_H, target_h)
+        if self._placed:
+            screen = QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()
+        else:
+            screen = QGuiApplication.primaryScreen()
+        avail = screen.availableGeometry() if screen is not None else None
+        if avail is not None:
+            target_h = min(target_h, max(MIN_H, avail.height() - SCREEN_MARGIN))
+        if self.height() != target_h:
+            self.setFixedHeight(target_h)
+        if avail is not None and self.isVisible():
+            geo = self.geometry()
+            if geo.bottom() > avail.bottom() - 8:
+                self.move(geo.x(), max(avail.top() + 8, avail.bottom() - 8 - self.height()))
 
     def show_dialog(self) -> None:
+        self.page.on_show()
+        self._fit_height()
         if not self._placed:
             screen = QGuiApplication.primaryScreen()
             if screen is not None:
                 self.move(screen.availableGeometry().center() - self.rect().center())
             self._placed = True
-        self.page.on_show()
         self.showNormal()
         self.raise_()
         self.activateWindow()

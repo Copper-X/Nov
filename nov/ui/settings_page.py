@@ -78,6 +78,8 @@ class _SectionHeader(QWidget):
 
 
 class SettingsPage(QWidget):
+    content_height_changed = Signal()
+
     def __init__(self, controller, host, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._controller = controller
@@ -187,6 +189,27 @@ class SettingsPage(QWidget):
         body.setVisible(expanded)
         header.set_expanded(expanded)
         self.updateGeometry()
+        self.content_height_changed.emit()
+
+    def preferred_height(self) -> int:
+        """当前展开状态下页面内容所需的高度，供设置窗口紧贴内容调整高度。"""
+        root = self.layout()
+        if root is None:
+            return 0
+        root_margins = root.contentsMargins()
+        header_item = root.itemAt(0)
+        header_h = header_item.sizeHint().height() if header_item is not None else 0
+        column = getattr(self, "_settings_column", None)
+        content_h = 0
+        if column is not None and column.layout() is not None:
+            column.layout().activate()
+            content_h = column.sizeHint().height()
+        row_top = row_bottom = 0
+        scroll = getattr(self, "_scroll", None)
+        if scroll is not None and scroll.widget() is not None and scroll.widget().layout() is not None:
+            row_margins = scroll.widget().layout().contentsMargins()
+            row_top, row_bottom = row_margins.top(), row_margins.bottom()
+        return root_margins.top() + header_h + root.spacing() + row_top + content_h + row_bottom + root_margins.bottom()
 
     def _sync_column_width(self) -> None:
         scroll = getattr(self, "_scroll", None)
@@ -349,6 +372,7 @@ class SettingsPage(QWidget):
             self._update_bar.setVisible(False)
             self._update_bar.setRange(0, 100)
             self._update_bar.setValue(0)
+        self.content_height_changed.emit()
 
     def _on_check_update(self) -> None:
         checker = getattr(self._controller, "check_for_updates", None)
@@ -664,6 +688,7 @@ class SettingsPage(QWidget):
         self._ai_form_toggle.setText(t("收起 API 配置") if self._ai_form_expanded else t("展开 API 配置"))
         self._ai_form_toggle.set_icon("chevron_up" if self._ai_form_expanded else "chevron_down")
         self.updateGeometry()
+        self.content_height_changed.emit()
 
     def _reset_ai_fields(self) -> None:
         cfg = self._settings.snapshot()
@@ -679,6 +704,7 @@ class SettingsPage(QWidget):
         if self._ai_form_error.isVisible():
             self._ai_form_error.hide()
             self.updateGeometry()
+            self.content_height_changed.emit()
 
     def _toggle_custom_model_form(self) -> None:
         self._set_custom_model_expanded(not self._custom_model_expanded)
@@ -696,6 +722,7 @@ class SettingsPage(QWidget):
         if not self._custom_model_expanded:
             self._new_model_error.hide()
         self.updateGeometry()
+        self.content_height_changed.emit()
 
     def _on_add_custom_model(self) -> None:
         if self._loading:
@@ -707,6 +734,7 @@ class SettingsPage(QWidget):
             self._new_model_error.setText(t("请填写接口地址和模型名称"))
             self._new_model_error.show()
             self.updateGeometry()
+            self.content_height_changed.emit()
             return
         cfg = self._settings.snapshot()
         profiles, pid = ensure_profile(list(cfg.get("saved_models") or []), base, key, model)
@@ -774,6 +802,7 @@ class SettingsPage(QWidget):
             self._ai_form_error.setText(t("请填写接口地址和模型名称"))
             self._ai_form_error.show()
             self.updateGeometry()
+            self.content_height_changed.emit()
             return
         profiles, pid = ensure_profile(list(cfg.get("saved_models") or []), base, key, model)
         profile = next((p for p in profiles if p.get("id") == pid), None)
