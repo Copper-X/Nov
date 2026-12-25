@@ -119,6 +119,7 @@ class AppController(QObject):
         self._capture_done.connect(self._on_capture_done)
         self.popup.activity.connect(self._on_popup_activity)
         self.popup.language_detected.connect(self._on_popup_language)
+        self.popup.text_reselected.connect(self._on_popup_reselected)
         self.settings.changed.connect(self._on_settings_changed)
 
         self._capture_generation = 0
@@ -290,6 +291,7 @@ class AppController(QObject):
         popup = SelectionPopup(self.settings, self.translator, self.speech, self.vocab)
         popup.activity.connect(self._on_popup_activity)
         popup.language_detected.connect(self._on_popup_language)
+        popup.text_reselected.connect(self._on_popup_reselected)
         self.popup = popup
         self.hooks.set_popup_hwnd(popup.native_hwnd())
 
@@ -752,14 +754,25 @@ class AppController(QObject):
             return
         if not self.settings.get("enabled", True):
             return
+        anchor = self._pending_anchor if not self._pending_anchor.isNull() else QPoint(QCursor.pos())
+        self._show_popup_for_text(str(text or ""), anchor)
+
+    def _show_popup_for_text(self, text: str, anchor: QPoint) -> None:
         clean = str(text or "").strip()
         if not clean:
             return
-        anchor = self._pending_anchor if not self._pending_anchor.isNull() else QPoint(QCursor.pos())
         self.popup.show_for_selection(clean, anchor)
         if self.popup.is_showing():
             entry_id = self.history.record_selection(clean, self.popup.detected_lang)
             self.popup.set_history_id(entry_id)
+
+    def _on_popup_reselected(self, text: str, pos: QPoint) -> None:
+        """在弹窗内框选文字后，用选中的文字再次弹出弹窗。"""
+        if self.is_quitting or not self.settings.get("enabled", True):
+            return
+        self._capture_generation += 1
+        self._pending_anchor = QPoint(pos)
+        self._show_popup_for_text(text, self._pending_anchor)
 
     def _on_popup_activity(self, action: str, preview: str) -> None:
         entry_id = self.popup.history_id

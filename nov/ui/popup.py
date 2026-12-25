@@ -44,7 +44,7 @@ from ..services.translate import TranslationError, TranslationResult
 from ..services.usage import format_token_usage
 from . import theme
 from .theme import make_font
-from .widgets import LoadingDots, PillButton, ToastLabel, confirm_delete
+from .widgets import LoadingDots, PillButton, ToastLabel, enable_text_selection
 
 SHADOW_MARGIN = 28
 CARD_W = 424
@@ -436,6 +436,11 @@ class TranslationView(QWidget):
         self.provider_label.setWordWrap(True)
         self.provider_label.setStyleSheet(f"color: {theme.SUBTLE}; font-size: 11px; background: transparent;")
         footer_left.addWidget(self.provider_label)
+        self.detect_label = QLabel("")
+        self.detect_label.setWordWrap(True)
+        self.detect_label.setStyleSheet(f"color: {theme.SUBTLE}; font-size: 11px; background: transparent;")
+        self.detect_label.hide()
+        footer_left.addWidget(self.detect_label)
         self.usage_label = QLabel("")
         self.usage_label.setWordWrap(True)
         self.usage_label.setStyleSheet(f"color: {theme.SUBTLE}; font-size: 10.5px; background: transparent;")
@@ -491,6 +496,8 @@ class TranslationView(QWidget):
     def set_loading(self, source_label: str, target_lang: str) -> None:
         self._set_languages(source_label, target_lang)
         self.provider_label.setText("")
+        self.detect_label.setText("")
+        self.detect_label.hide()
         self.usage_label.setText("")
         self.usage_label.hide()
         self.copy_btn.setEnabled(False)
@@ -640,20 +647,26 @@ class TranslationView(QWidget):
             self._set_body(scroll)
         else:
             self._set_body(content)
-        source_text = (
-            t(" · 自动识别为 {lang}").format(lang=localized_language_label(result.source_lang)) if result.source_lang else ""
-        )
         provider_name = t(result.provider)
         if result.provider == "AI 增强翻译" and current_language() != "zh-CN":
             provider_name = "AI"
         model_name = display_model_name(str(getattr(result, "model", "") or "").strip())
         if result.provider == "AI 增强翻译" and model_name:
-            provider_line = t("由 {provider} 提供 · 模型 {model}{source}").format(
-                provider=provider_name, model=model_name, source=source_text
+            provider_line = t("由 {provider} 提供 · 模型 {model}").format(
+                provider=provider_name, model=model_name
             )
         else:
-            provider_line = t("由 {provider} 提供{source}").format(provider=provider_name, source=source_text)
+            provider_line = t("由 {provider} 提供").format(provider=provider_name)
         self.provider_label.setText(provider_line)
+        if result.source_lang:
+            # 「自动识别为 X」单独占一行，避免与来源说明挤在一起被折断
+            self.detect_label.setText(
+                t("自动识别为 {lang}").format(lang=localized_language_label(result.source_lang))
+            )
+            self.detect_label.show()
+        else:
+            self.detect_label.setText("")
+            self.detect_label.hide()
         if result.provider == "AI 增强翻译":
             if result.from_cache:
                 usage_text = t("缓存结果，未消耗 Token")
@@ -668,6 +681,8 @@ class TranslationView(QWidget):
 
     def set_error(self, detail: str = "") -> None:
         self.provider_label.setText(t("翻译服务暂时不可用"))
+        self.detect_label.setText("")
+        self.detect_label.hide()
         self.usage_label.setText("")
         self.usage_label.hide()
         self.copy_btn.setEnabled(False)
@@ -942,6 +957,7 @@ class DictionaryView(QWidget):
 class SelectionPopup(QWidget):
     activity = Signal(str, str)  # 动作, 预览
     language_detected = Signal(str)
+    text_reselected = Signal(str, QPoint)  # 弹窗内框选的文字, 全局松开位置
 
     def __init__(self, settings, translator, speech, vocab, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1107,6 +1123,28 @@ class SelectionPopup(QWidget):
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
         self._apply_no_activate()
+
+    # ------------------------------------------------------------------ inner text selection
+    def _watch_selection(self, root: QWidget) -> None:
+        """让 root 下的文字标签支持鼠标框选，并在框选松开后再次弹出弹窗。"""
+        enable_text_selection(root)
+        for label in root.findChildren(QLabel):
+            if label.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents):
+                continue
+            label.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.MouseButtonRelease and isinstance(watched, QLabel):
+            try:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    text = str(watched.selectedText() or "").replace("\u2029", "\n").strip()
+                    if text:
+                        pos = event.globalPosition().toPoint()
+                        # 延后到本次鼠标事件处理完成后再重置弹窗内容
+                        QTimer.singleShot(0, lambda t=text, p=pos: self.text_reselected.emit(t, p))
+            except Exception:  # noqa: BLE001
+                pass
+        return super().eventFilter(watched, event)
 
     def native_hwnd(self) -> int:
         return int(self.winId())
@@ -1424,6 +1462,8 @@ class SelectionPopup(QWidget):
         view.retry_clicked.connect(self._start_translate)
         view.target_changed.connect(self._start_translate)
         view.layout_changed.connect(self._apply_layout)
+        self._watch_selection(view.source_box)
+        self._watch_selection(view.body)
         self._set_content(view, "translate")
         self._apply_layout()
 
@@ -1450,6 +1490,7 @@ class SelectionPopup(QWidget):
         view = self._view
         if isinstance(view, TranslationView):
             view.set_result(result, source_label, target)
+            self._watch_selection(view.body)
             self._apply_layout()
         # 若用户在译文返回前就点了收藏，这里把译文补写进生词本
         existing = self._vocab.find_by_text(self._text)
@@ -1463,6 +1504,7 @@ class SelectionPopup(QWidget):
         view = self._view
         if isinstance(view, TranslationView):
             view.set_error(str(error))
+            self._watch_selection(view.body)
             self._apply_layout()
 
     def _copy_translation(self) -> None:
@@ -1489,9 +1531,11 @@ class SelectionPopup(QWidget):
         text = self._text
         if is_sentence_like(text):
             view.set_empty(text, sentence_like=True)
+            self._watch_selection(view)
             self._apply_layout()
             return
         view.set_loading(text)
+        self._watch_selection(view)
         self._apply_layout()
         self._runner.submit(
             lambda: lookup_word(text),
@@ -1506,6 +1550,7 @@ class SelectionPopup(QWidget):
         view = self._view
         if isinstance(view, DictionaryView):
             view.set_entry(entry)
+            self._watch_selection(view)
             self._apply_layout()
         preview = entry.primary_meaning if entry.has_content else ""
         self.activity.emit("lookup", preview)
@@ -1516,6 +1561,7 @@ class SelectionPopup(QWidget):
         view = self._view
         if isinstance(view, DictionaryView):
             view.set_error(self._text, str(error))
+            self._watch_selection(view)
             self._apply_layout()
 
     def _on_pronounce(self, accent: str) -> None:
@@ -1579,16 +1625,7 @@ class SelectionPopup(QWidget):
     def _toggle_save(self) -> None:
         existing = self._vocab.find_by_text(self._text)
         if existing is not None:
-            preview = (self._text or "").strip()
-            if len(preview) > 80:
-                preview = preview[:79] + "…"
-            if not confirm_delete(
-                self,
-                t("确认移出生词本"),
-                t("确定要将「{word}」移出生词本吗？此操作无法撤销。").format(word=preview),
-                t("确认移出"),
-            ):
-                return
+            # 已收藏时再点一次直接取消收藏，不再二次确认
             self._vocab.remove(existing["id"])
             self._set_save_button_state()
             self._toast_popup(t("已移出生词本"))
