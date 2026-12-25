@@ -119,7 +119,7 @@ def main() -> int:
 
     if os.name == "nt":
         try:
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Nov.SelectionAssistant.1")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Nov")
         except Exception:
             pass
 
