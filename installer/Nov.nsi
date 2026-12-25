@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.11.6 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.12.0 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.11.6"
+  !define APP_VERSION "0.12.0"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."
@@ -88,8 +88,8 @@ UninstPage custom un.DataPageCreate un.DataPageLeave
 ; ---------------------------------------------------------------- 多语言文案
 LangString LANG_WELCOME_TITLE ${LANG_SIMPCHINESE} "欢迎安装 Nov ${APP_VERSION}"
 LangString LANG_WELCOME_TITLE ${LANG_ENGLISH} "Welcome to Nov ${APP_VERSION} Setup"
-LangString LANG_WELCOME_TEXT ${LANG_SIMPCHINESE} "Nov（十一月）是一款轻巧的 Windows 桌面翻译与查词工具。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构，收藏的单词和长句都可以在生词本中完整回顾。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
-LangString LANG_WELCOME_TEXT ${LANG_ENGLISH} "Nov is a lightweight Windows app for translation and dictionary lookup.$\r$\n$\r$\nSelect text in any app to translate, look up words, and hear pronunciation. Sentence translations include key phrases and grammar notes, and you can save items to the vocabulary notebook.$\r$\n$\r$\nClick Next to continue. You can choose the install folder and shortcuts.$\r$\n$\r$\nNote: keep the app folder and this installer in the same directory."
+LangString LANG_WELCOME_TEXT ${LANG_SIMPCHINESE} "Nov（十一月）是一款轻巧的 Windows 桌面翻译与查词工具。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
+LangString LANG_WELCOME_TEXT ${LANG_ENGLISH} "Nov is a lightweight Windows app for translation and dictionary lookup.$\r$\n$\r$\nSelect text in any app to translate, look up words, and hear pronunciation. Sentence translations include key phrases and grammar notes.$\r$\n$\r$\nClick Next to continue. You can choose the install folder and shortcuts.$\r$\n$\r$\nNote: keep the app folder and this installer in the same directory."
 
 LangString LANG_ABORT_CONFIRM ${LANG_SIMPCHINESE} "确定要退出 Nov 安装程序吗？"
 LangString LANG_ABORT_CONFIRM ${LANG_ENGLISH} "Are you sure you want to quit Nov Setup?"
@@ -109,8 +109,8 @@ LangString LANG_OPTIONS_DESKTOP ${LANG_SIMPCHINESE} "创建桌面快捷方式"
 LangString LANG_OPTIONS_DESKTOP ${LANG_ENGLISH} "Create a desktop shortcut"
 LangString LANG_OPTIONS_STARTMENU ${LANG_SIMPCHINESE} "创建开始菜单快捷方式（在开始菜单和 Windows 搜索中显示 Nov）"
 LangString LANG_OPTIONS_STARTMENU ${LANG_ENGLISH} "Create a Start Menu shortcut (shows Nov in Start Menu and Windows Search)"
-LangString LANG_OPTIONS_NOTE ${LANG_SIMPCHINESE} "个人数据（设置、生词本、历史记录与语音缓存）保存在当前用户的应用数据目录中，卸载时可自行选择是否保留。安装位置可在上一步修改。"
-LangString LANG_OPTIONS_NOTE ${LANG_ENGLISH} "Personal data (settings, vocabulary, history, and voice cache) is stored in your user data folder and can be kept or removed when uninstalling. You can change the install location on the previous page."
+LangString LANG_OPTIONS_NOTE ${LANG_SIMPCHINESE} "个人数据（设置、历史记录与语音缓存）保存在当前用户的应用数据目录中，卸载时可自行选择是否保留。安装位置可在上一步修改。"
+LangString LANG_OPTIONS_NOTE ${LANG_ENGLISH} "Personal data (settings, history, and voice cache) is stored in your user data folder and can be kept or removed when uninstalling. You can change the install location on the previous page."
 
 LangString LANG_MSG_NO_PAYLOAD ${LANG_SIMPCHINESE} "未找到程序文件（app\Nov.exe）。$\r$\n$\r$\n请先将压缩包完整解压，并保持「InstallNov.exe」与 app 文件夹在同一目录后再运行。"
 LangString LANG_MSG_NO_PAYLOAD ${LANG_ENGLISH} "Program files (app\Nov.exe) were not found.$\r$\n$\r$\nPlease extract the whole zip first and keep InstallNov.exe and the app folder in the same directory."
@@ -125,8 +125,8 @@ LangString LANG_DETAIL_COPY ${LANG_ENGLISH} "Copying program files..."
 
 LangString LANG_FINISH_TITLE ${LANG_SIMPCHINESE} "Nov ${APP_VERSION} 安装完成"
 LangString LANG_FINISH_TITLE ${LANG_ENGLISH} "Nov ${APP_VERSION} installed"
-LangString LANG_FINISH_TEXT ${LANG_SIMPCHINESE} "Nov 已成功安装到你的电脑。$\r$\n$\r$\n现在即可启动 Nov：在任意应用中选中文字，就会弹出翻译、查阅、朗读与收藏工具条。$\r$\n$\r$\n如需卸载，可在开始菜单中运行「卸载 Nov」，或在 Windows「设置 → 应用」中找到 Nov 进行卸载。"
-LangString LANG_FINISH_TEXT ${LANG_ENGLISH} "Nov has been installed on your computer.$\r$\n$\r$\nYou can start now: select text in any app to bring up the translation, lookup, pronunciation, and save toolbar.$\r$\n$\r$\nTo uninstall, run $\"Uninstall Nov$\" from the Start Menu, or find Nov in Windows Settings > Apps."
+LangString LANG_FINISH_TEXT ${LANG_SIMPCHINESE} "Nov 已成功安装到你的电脑。$\r$\n$\r$\n现在即可启动 Nov：在任意应用中选中文字，就会弹出翻译、查阅、朗读、复制与搜索工具条。$\r$\n$\r$\n如需卸载，可在开始菜单中运行「卸载 Nov」，或在 Windows「设置 → 应用」中找到 Nov 进行卸载。"
+LangString LANG_FINISH_TEXT ${LANG_ENGLISH} "Nov has been installed on your computer.$\r$\n$\r$\nYou can start now: select text in any app to bring up the translation, lookup, pronunciation, copy, and search toolbar.$\r$\n$\r$\nTo uninstall, run $\"Uninstall Nov$\" from the Start Menu, or find Nov in Windows Settings > Apps."
 LangString LANG_FINISH_RUN ${LANG_SIMPCHINESE} "立即运行 Nov"
 LangString LANG_FINISH_RUN ${LANG_ENGLISH} "Launch Nov now"
 
@@ -136,8 +136,8 @@ LangString LANG_UNINST_HEADER_SUBTITLE ${LANG_SIMPCHINESE} "确认卸载并选�
 LangString LANG_UNINST_HEADER_SUBTITLE ${LANG_ENGLISH} "Confirm removal and choose whether to keep personal data"
 LangString LANG_UNINST_LABEL ${LANG_SIMPCHINESE} "Nov 的程序文件、快捷方式与卸载入口将被移除。"
 LangString LANG_UNINST_LABEL ${LANG_ENGLISH} "Nov's program files, shortcuts, and uninstall entry will be removed."
-LangString LANG_UNINST_DELETE_DATA ${LANG_SIMPCHINESE} "同时删除个人数据（设置、生词本、历史记录与语音缓存）"
-LangString LANG_UNINST_DELETE_DATA ${LANG_ENGLISH} "Also delete personal data (settings, vocabulary, history, and voice cache)"
+LangString LANG_UNINST_DELETE_DATA ${LANG_SIMPCHINESE} "同时删除个人数据（设置、历史记录与语音缓存）"
+LangString LANG_UNINST_DELETE_DATA ${LANG_ENGLISH} "Also delete personal data (settings, history, and voice cache)"
 LangString LANG_UNINST_NOTE ${LANG_SIMPCHINESE} "个人数据保存在当前用户的应用数据目录中，不勾选将完整保留，下次安装 Nov 后可以继续使用。"
 LangString LANG_UNINST_NOTE ${LANG_ENGLISH} "Personal data is stored in your user data folder. If left unchecked, it will be kept for the next installation of Nov."
 LangString LANG_UNINST_BTN ${LANG_SIMPCHINESE} "卸载"

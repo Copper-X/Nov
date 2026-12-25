@@ -24,7 +24,6 @@ def _action_styles() -> dict[str, tuple[str, str]]:
         "lookup": (theme.ACTION_LOOKUP_BG, theme.ACTION_LOOKUP_FG),
         "read": (theme.ACTION_READ_BG, theme.ACTION_READ_FG),
         "copy": (theme.ACTION_COPY_BG, theme.ACTION_COPY_FG),
-        "save": (theme.AMBER_SOFT, theme.AMBER_TEXT),
         "search": (theme.ACTION_SEARCH_BG, theme.ACTION_SEARCH_FG),
         "copy_translation": (theme.ACTION_COPY_BG, theme.ACTION_COPY_FG),
         "selection": (theme.BG_SOFT, theme.MUTED),
@@ -35,7 +34,6 @@ _ACTION_LABEL_KEYS: dict[str, str] = {
     "lookup": "查阅",
     "read": "朗读",
     "copy": "复制",
-    "save": "收藏",
     "search": "搜索",
     "copy_translation": "复制译文",
     "selection": "划词",
@@ -124,7 +122,7 @@ class HeroArt(QWidget):
             ("translate", theme.PRIMARY_DEEP),
             ("book", "#55607A"),
             ("volume", "#55607A"),
-            ("star", "#55607A"),
+            ("copy", "#55607A"),
             ("search", "#55607A"),
         ]
         for i, (name, color) in enumerate(icons):
@@ -195,7 +193,6 @@ class HomePage(QWidget):
         self._main = main_window
         self._settings = controller.settings
         self._history = controller.history
-        self._vocab = controller.vocab
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 2, 24, 20)
@@ -270,8 +267,7 @@ class HomePage(QWidget):
         stats_row.setSpacing(12)
         self._stat_today = StatCard("zap", theme.PRIMARY, theme.PRIMARY_SOFT, t("今日划词"))
         self._stat_total = StatCard("layers", theme.STAT_BLUE, theme.STAT_BLUE_BG, t("累计划词"))
-        self._stat_vocab = StatCard("star", theme.AMBER_DEEP, theme.AMBER_SOFT, t("生词本收藏"))
-        for card in (self._stat_today, self._stat_total, self._stat_vocab):
+        for card in (self._stat_today, self._stat_total):
             card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             stats_row.addWidget(card)
         root.addLayout(stats_row)
@@ -324,7 +320,6 @@ class HomePage(QWidget):
             t("拖选文字即可自动弹出工具条，不会打断当前应用。"),
             t("翻译默认译成目标语言，随时可在「设置」中更换。"),
             t("词典支持英美音标发音、双语例句与网络释义。"),
-            t("点击「收藏」把生词收进生词本，随时回顾复习。"),
         ]
         for idx, text in enumerate(tips, start=1):
             tips_layout.addWidget(self._make_tip(idx, text))
@@ -333,7 +328,6 @@ class HomePage(QWidget):
         root.addLayout(bottom, 1)
 
         self._history.changed.connect(self.refresh)
-        self._vocab.changed.connect(self.refresh)
         self._settings.changed.connect(self._on_settings_changed)
         self.refresh()
 
@@ -462,7 +456,6 @@ class HomePage(QWidget):
         stats = self._history.stats()
         self._stat_today.set_value(str(stats.get("today", 0)))
         self._stat_total.set_value(str(stats.get("total", 0)))
-        self._stat_vocab.set_value(str(len(self._vocab)))
 
         entries = self._history.recent(4)
         self._clear_btn.setVisible(bool(entries))

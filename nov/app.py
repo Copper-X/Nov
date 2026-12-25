@@ -24,7 +24,7 @@ from .icons import brand_icon
 from .services import update as update_service
 from .services.translate import TranslationService
 from .services.tts import SpeechService
-from .storage import HistoryStore, VocabStore
+from .storage import HistoryStore
 from .ui import theme as ui_theme
 from .ui.main_window import MainWindow
 from .ui.popup import SelectionPopup
@@ -49,7 +49,6 @@ _HOT_RELOAD_MODULES: tuple[str, ...] = (
     "nov.ui.theme",
     "nov.ui.widgets",
     "nov.ui.home_page",
-    "nov.ui.vocab_page",
     "nov.ui.settings_page",
     "nov.ui.popup",
     "nov.ui.main_window",
@@ -94,13 +93,12 @@ class AppController(QObject):
         self._theme = ui_theme.set_theme(self.settings.get("theme", DEFAULT_THEME))
         ui_theme.apply_theme(app)
         self._ui_rebuild_pending = False
-        self.vocab = VocabStore(base / "vocab.json", self)
         self.history = HistoryStore(base / "history.json", self)
 
         self.translator = TranslationService(self.settings)
         self.speech = SpeechService(self.settings, base / "tts_cache", self)
 
-        self.popup = SelectionPopup(self.settings, self.translator, self.speech, self.vocab)
+        self.popup = SelectionPopup(self.settings, self.translator, self.speech)
         self.main_window = MainWindow(self)
         self._tray: QSystemTrayIcon | None = None
         self._tray_menu: QMenu | None = None
@@ -217,7 +215,7 @@ class AppController(QObject):
         toggle_action.setChecked(bool(self.settings.get("enabled", True)))
         toggle_action.triggered.connect(self.set_enabled)
         act_settings = menu.addAction(t("设置…"))
-        act_settings.triggered.connect(lambda: self.show_main(2))
+        act_settings.triggered.connect(lambda: self.show_main(1))
         menu.addSeparator()
         act_quit = menu.addAction(t("退出 Nov"))
         act_quit.triggered.connect(self.quit)
@@ -288,7 +286,7 @@ class AppController(QObject):
             pass
         old_popup.hide()
 
-        popup = SelectionPopup(self.settings, self.translator, self.speech, self.vocab)
+        popup = SelectionPopup(self.settings, self.translator, self.speech)
         popup.activity.connect(self._on_popup_activity)
         popup.language_detected.connect(self._on_popup_language)
         popup.text_reselected.connect(self._on_popup_reselected)
@@ -598,9 +596,8 @@ class AppController(QObject):
 
     # ------------------------------------------------------------------ refresh / reload
     def reload_data(self) -> None:
-        """从磁盘重新读取设置、生词本与历史记录，并按最新配置刷新界面。"""
+        """从磁盘重新读取设置与历史记录，并按最新配置刷新界面。"""
         self.settings.load()
-        self.vocab.load()
         self.history.load()
         cfg = self.settings.snapshot()
         self._sync_tray(cfg)

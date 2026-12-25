@@ -961,12 +961,11 @@ class SelectionPopup(QWidget):
     language_detected = Signal(str)
     text_reselected = Signal(str, QPoint)  # 弹窗内框选的文字, 全局松开位置
 
-    def __init__(self, settings, translator, speech, vocab, parent: QWidget | None = None) -> None:
+    def __init__(self, settings, translator, speech, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._settings = settings
         self._translator = translator
         self._speech = speech
-        self._vocab = vocab
         self._runner = AsyncRunner(self)
 
         self._text = ""
@@ -1012,9 +1011,8 @@ class SelectionPopup(QWidget):
     def _build_ui(self) -> None:
         global CARD_W, INNER_W
         # 按当前语言与主题字体自适应弹窗宽度，保证俄语 / 德语等较长按钮文字完整显示
-        toolbar_labels = [t("翻译"), t("查阅"), t("朗读"), t("复制"), t("收藏"), t("搜索")]
+        toolbar_labels = [t("翻译"), t("查阅"), t("朗读"), t("复制"), t("搜索")]
         toolbar_widths = [_tool_button_width(label) for label in toolbar_labels]
-        toolbar_widths[4] = max(toolbar_widths[4], _tool_button_width(t("已收藏")))
         CARD_W = max(424, 63 + sum(toolbar_widths) + 2 * (len(toolbar_widths) - 1) + 15)
         INNER_W = CARD_W - 36
 
@@ -1067,7 +1065,6 @@ class SelectionPopup(QWidget):
             ("lookup", t("查阅"), "book"),
             ("read", t("朗读"), "volume"),
             ("copy", t("复制"), "copy"),
-            ("save", t("收藏"), "star"),
             ("search", t("搜索"), "search"),
         ]
         for key, label, icon_name in definitions:
@@ -1337,19 +1334,6 @@ class SelectionPopup(QWidget):
         )
         btn.setToolTip(t("停止朗读") if active else t("朗读选中文字"))
 
-    def _set_save_button_state(self) -> None:
-        exists = bool(self._text) and self._vocab.find_by_text(self._text) is not None
-        btn = self._buttons["save"]
-        btn.set_state(
-            label=t("已收藏") if exists else t("收藏"),
-            icon_name="star_filled" if exists else "star",
-            active=exists,
-            active_icon="star_filled",
-            active_color=theme.AMBER_TEXT,
-            active_bg=theme.AMBER_SOFT,
-        )
-        btn.setToolTip(t("已加入生词本，点击可移出") if exists else t("加入生词本"))
-
     def _refresh_tooltips(self) -> None:
         first = self._settings.get("first_language", "zh-CN")
         second = self._settings.get("second_language", "en")
@@ -1358,7 +1342,6 @@ class SelectionPopup(QWidget):
         self._buttons["lookup"].setToolTip(t("查阅词典：音标、释义与例句"))
         self._buttons["read"].setToolTip(t("朗读选中文字"))
         self._buttons["copy"].setToolTip(t("复制选中文字"))
-        self._set_save_button_state()
         self._buttons["search"].setToolTip(t("在浏览器中搜索选中文字"))
 
     # ------------------------------------------------------------------ lifecycle
@@ -1430,8 +1413,6 @@ class SelectionPopup(QWidget):
             self._toggle_read()
         elif name == "copy":
             self._copy_selection()
-        elif name == "save":
-            self._toggle_save()
         elif name == "search":
             self._search_web()
 
@@ -1494,10 +1475,6 @@ class SelectionPopup(QWidget):
             view.set_result(result, source_label, target)
             self._watch_selection(view.body)
             self._apply_layout()
-        # 若用户在译文返回前就点了收藏，这里把译文补写进生词本
-        existing = self._vocab.find_by_text(self._text)
-        if existing is not None and not existing.get("translation") and result.text:
-            self._vocab.add(self._text, result.text, canonical_lang(self._detected_lang) or "", source="selection")
         self.activity.emit("translate", result.text)
 
     def _on_translate_failed(self, token: int, error: str) -> None:
@@ -1615,7 +1592,7 @@ class SelectionPopup(QWidget):
             if state in ("stopped", "error"):
                 self._speech_owner = None
 
-    # ------------------------------------------------------------------ copy / save / search
+    # ------------------------------------------------------------------ copy / search
     def _copy_selection(self) -> None:
         QApplication.clipboard().setText(self._text)
         self._toast_popup(t("已复制选中文字"))
@@ -1623,21 +1600,6 @@ class SelectionPopup(QWidget):
         if self._translation is not None:
             preview = self._translation.text
         self.activity.emit("copy", preview)
-
-    def _toggle_save(self) -> None:
-        existing = self._vocab.find_by_text(self._text)
-        if existing is not None:
-            # 已收藏时再点一次直接取消收藏，不再二次确认；按钮状态变化即反馈，不弹提示气泡
-            self._vocab.remove(existing["id"])
-            self._set_save_button_state()
-            return
-        translation = self._translation.text if self._translation is not None else ""
-        if not translation and self._dictionary is not None and self._dictionary.has_content:
-            translation = self._dictionary.primary_meaning
-        lang = canonical_lang(self._detected_lang) or (self._detected_lang if self._detected_lang != "auto" else "")
-        _item, _added = self._vocab.add(self._text, translation, lang or "", source="selection")
-        self._set_save_button_state()
-        self.activity.emit("save", translation)
 
     def _search_web(self) -> None:
         if not self._text:

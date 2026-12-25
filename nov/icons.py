@@ -39,14 +39,6 @@ _ICON_BODIES: dict[str, str] = {
         '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
     ),
     "check": '<path d="M20 6 9 17l-5-5"/>',
-    "star": (
-        '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 '
-        '5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
-    ),
-    "star_filled": (
-        '<polygon fill="{color}" stroke="{color}" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 '
-        '12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
-    ),
     "search": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     "globe": (
         '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/>'
@@ -55,11 +47,6 @@ _ICON_BODIES: dict[str, str] = {
     "home": (
         '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
         '<path d="M9 22V12h6v10"/>'
-    ),
-    "notebook": (
-        '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>'
-        '<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'
-        '<path d="M9 7h6"/><path d="M9 11h4"/>'
     ),
     "settings": (
         '<path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/>'
