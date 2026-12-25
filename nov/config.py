@@ -56,7 +56,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "first_language": "zh-CN",
     "second_language": "en",
     "enabled": True,
-    "close_to_tray": True,
     "autostart": False,
     "tts_online": True,
     "tts_rate": 1.0,
@@ -120,7 +119,6 @@ def validate_settings(raw: dict[str, Any]) -> dict[str, Any]:
 
     for key in (
         "enabled",
-        "close_to_tray",
         "autostart",
         "tts_online",
         "ai_enabled",

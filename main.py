@@ -1,10 +1,9 @@
-"""Nov · 划词助手 —— 程序入口。"""
+"""Nov · 划词助手 —— 程序入口（无常驻主界面，仅系统托盘图标）。"""
 
 from __future__ import annotations
 
 import ctypes
 import hashlib
-import json
 import logging
 import os
 from pathlib import Path
@@ -68,7 +67,7 @@ def _install_excepthook(data_path: Path) -> None:
 
 
 def _wait_for_process_exit(pid: int, timeout_ms: int = 30000) -> None:
-    """等待指定进程退出（用于「刷新界面」重启：旧实例释放后再启动新实例）。"""
+    """等待指定进程退出（用于更新或刷新后旧实例释放再启动新实例）。"""
     if os.name != "nt" or pid <= 0:
         return
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -140,55 +139,25 @@ def main() -> int:
     server_name, mutex_name = _instance_names()
     mutex_handle, already_running = _acquire_single_instance(mutex_name)
     if already_running:
-        # 通知已经运行的实例把主窗口带到前台，然后安静退出
+        # 通知已经运行的实例通过托盘气泡提示，本身不弹出任何窗口
         if not _notify_existing_instance(server_name):
             QMessageBox.information(None, "Nov", "Nov 已经在运行中，请在系统托盘（右下角）找到它。")
         return 0
     _ = mutex_handle  # 生命周期内保持互斥体句柄有效
 
-    from nov import __version__
     from nov.config import data_dir
     from nov.icons import brand_icon
-    from nov.ui import theme as ui_theme
-    from nov.ui.splash import StartupSplash
 
     data_path = data_dir()
     _configure_logging(data_path)
     _install_excepthook(data_path)
-
-    minimized = any(flag in sys.argv for flag in ("--autostart", "--minimized"))
-    saved_theme = ui_theme.DEFAULT_THEME
-    try:
-        raw_settings = json.loads((data_path / "settings.json").read_text(encoding="utf-8"))
-        if isinstance(raw_settings, dict):
-            saved_theme = ui_theme.normalize_theme(raw_settings.get("theme", saved_theme))
-    except Exception:  # noqa: BLE001
-        pass
-    ui_theme.set_theme(saved_theme)
-    ui_theme.apply_theme(app)
     app.setWindowIcon(brand_icon())
-
-    position: tuple[int, int] | None = None
-    pos_raw = options.get("pos")
-    if pos_raw and "," in pos_raw:
-        try:
-            x_text, y_text = pos_raw.split(",", 1)
-            position = (int(x_text), int(y_text))
-        except ValueError:
-            position = None
-
-    splash: StartupSplash | None = None
-    if not minimized:
-        splash = StartupSplash(saved_theme, __version__)
-        splash.show_centered(position)
 
     from nov.app import AppController
 
     try:
         controller = AppController(app)
     except Exception as exc:  # noqa: BLE001
-        if splash is not None:
-            splash.close_now()
         logging.getLogger("nov").exception("Failed to initialize app")
         QMessageBox.critical(None, "Nov 启动失败", f"启动过程中出现错误：\n{exc}")
         return 1
@@ -201,7 +170,7 @@ def main() -> int:
         try:
             data = bytes(sock.readAll())
             if b"show" in data:
-                controller.show_main()
+                controller.notify_running()
         finally:
             try:
                 sock.disconnectFromServer()
@@ -220,26 +189,10 @@ def main() -> int:
 
     server.newConnection.connect(on_new_connection)
 
-    # 「刷新界面」重启后恢复上次所在页面与窗口位置
-    page_raw = options.get("page")
-    if page_raw is not None:
-        try:
-            page_count = len(controller.main_window._pages)
-            controller.main_window.switch_page(max(0, min(page_count - 1, int(page_raw))))
-        except ValueError:
-            pass
-    if position is not None:
-        controller.main_window.move(position[0], position[1])
-        controller.main_window._placed = True
-
-    controller.start(minimized=minimized)
-    if splash is not None:
-        splash.finish()
+    controller.start()
     try:
         exit_code = app.exec()
     finally:
-        if splash is not None:
-            splash.close_now()
         controller.cleanup()
         server.close()
     return int(exit_code)

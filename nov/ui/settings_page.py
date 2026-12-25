@@ -93,10 +93,10 @@ class _SectionHeader(QWidget):
 
 
 class SettingsPage(QWidget):
-    def __init__(self, controller, main_window, parent: QWidget | None = None) -> None:
+    def __init__(self, controller, host, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._controller = controller
-        self._main = main_window
+        self._host = host
         self._settings = controller.settings
         self._loading = False
 
@@ -268,7 +268,7 @@ class SettingsPage(QWidget):
             width=190,
             height=36,
         )
-        self._theme_select.setToolTip(t("同时应用于主窗口与划词弹窗。"))
+        self._theme_select.setToolTip(t("同时应用于设置窗口与划词弹窗。"))
         self._theme_select.changed.connect(self._on_theme_changed)
 
         row = QWidget()
@@ -276,7 +276,7 @@ class SettingsPage(QWidget):
         rh = QHBoxLayout(row)
         rh.setContentsMargins(0, 2, 0, 2)
         rh.setSpacing(12)
-        desc = QLabel(t("同时应用于主窗口与划词弹窗。"))
+        desc = QLabel(t("同时应用于设置窗口与划词弹窗。"))
         desc.setStyleSheet(f"color: {theme.MUTED}; font-size: 11.5px; background: transparent;")
         rh.addWidget(desc, 1)
         rh.addWidget(self._theme_select, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -319,17 +319,6 @@ class SettingsPage(QWidget):
         self._sw_enabled = ToggleSwitch(True)
         self._sw_enabled.toggled.connect(self._on_enabled_toggled)
         layout.addWidget(self._setting_row(t("划词弹窗"), t("拖选文字后自动弹出工具条。"), self._sw_enabled))
-        layout.addWidget(self._divider())
-
-        self._sw_tray = ToggleSwitch(True)
-        self._sw_tray.toggled.connect(self._on_tray_toggled)
-        layout.addWidget(
-            self._setting_row(
-                t("最小化到托盘"),
-                t("关闭窗口后继续在后台运行；关闭则直接退出。"),
-                self._sw_tray,
-            )
-        )
         layout.addWidget(self._divider())
 
         self._sw_autostart = ToggleSwitch(False)
@@ -744,18 +733,15 @@ class SettingsPage(QWidget):
             return
         self._controller.set_enabled(checked)
 
-    def _on_tray_toggled(self, checked: bool) -> None:
-        self._push({"close_to_tray": checked})
-
     def _on_autostart_toggled(self, checked: bool) -> None:
         if self._loading:
             return
         ok, error = self._controller.set_autostart(checked)
         if not ok:
-            self._main.toast(t("设置开机自启失败：{error}").format(error=str(error)[:48]))
+            self._host.toast(t("设置开机自启失败：{error}").format(error=str(error)[:48]))
             self._load_values(self._settings.snapshot())
         else:
-            self._main.toast(t("已开启开机自动启动") if checked else t("已关闭开机自动启动"))
+            self._host.toast(t("已开启开机自动启动") if checked else t("已关闭开机自动启动"))
 
     def _on_online_toggled(self, checked: bool) -> None:
         self._push({"tts_online": checked})
@@ -859,8 +845,8 @@ class SettingsPage(QWidget):
         self._new_model.clear()
         self._new_model_error.hide()
         self._set_custom_model_expanded(False)
-        if hasattr(self._main, "toast"):
-            self._main.toast(t("已添加模型：{model}").format(model=label), 2000)
+        if hasattr(self._host, "toast"):
+            self._host.toast(t("已添加模型：{model}").format(model=label), 2000)
 
     def _on_ai_profile_selected(self, profile_id: str) -> None:
         if self._loading or not profile_id:
@@ -892,8 +878,8 @@ class SettingsPage(QWidget):
             return
         self._push(patch)
         self._load_values(self._settings.snapshot())
-        if hasattr(self._main, "toast"):
-            self._main.toast(t("已删除模型：{model}").format(model=label), 2000)
+        if hasattr(self._host, "toast"):
+            self._host.toast(t("已删除模型：{model}").format(model=label), 2000)
 
     def _on_ai_save(self) -> None:
         if self._loading:
@@ -928,8 +914,8 @@ class SettingsPage(QWidget):
         if changed:
             self._push(patch)
         self._set_ai_form_expanded(False)
-        if hasattr(self._main, "toast"):
-            self._main.toast(t("API 配置已保存"), 1800)
+        if hasattr(self._host, "toast"):
+            self._host.toast(t("API 配置已保存"), 1800)
 
     def _on_settings_changed(self, cfg: dict) -> None:
         self._load_values(cfg)
@@ -942,7 +928,6 @@ class SettingsPage(QWidget):
             self._ui_language.set_value(cfg.get("ui_language", "zh-CN"), emit=False)
             self._target.set_value(cfg.get("first_language", "zh-CN"), emit=False)
             self._sw_enabled.setChecked(bool(cfg.get("enabled", True)), emit=False)
-            self._sw_tray.setChecked(bool(cfg.get("close_to_tray", True)), emit=False)
             self._sw_autostart.setChecked(bool(cfg.get("autostart", False)), emit=False)
             self._sw_online.setChecked(bool(cfg.get("tts_online", True)), emit=False)
             self._sw_ai.setChecked(bool(cfg.get("ai_enabled", False)), emit=False)

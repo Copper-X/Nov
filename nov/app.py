@@ -1,4 +1,4 @@
-"""应用控制器：串联全局钩子、划词捕获、悬浮弹窗、主窗口、系统托盘与各项服务。"""
+"""应用控制器：串联全局钩子、划词捕获、悬浮弹窗、设置窗口、系统托盘与各项服务。"""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ from .services.translate import TranslationService
 from .services.tts import SpeechService
 from .storage import HistoryStore
 from .ui import theme as ui_theme
-from .ui.main_window import MainWindow
 from .ui.popup import SelectionPopup
+from .ui.settings_dialog import SettingsDialog
 from .ui.widgets import show_message_dialog
 
 log = logging.getLogger(__name__)
@@ -48,10 +48,9 @@ _HOT_RELOAD_MODULES: tuple[str, ...] = (
     "nov.services.update",
     "nov.ui.theme",
     "nov.ui.widgets",
-    "nov.ui.home_page",
     "nov.ui.settings_page",
+    "nov.ui.settings_dialog",
     "nov.ui.popup",
-    "nov.ui.main_window",
 )
 
 
@@ -99,12 +98,11 @@ class AppController(QObject):
         self.speech = SpeechService(self.settings, base / "tts_cache", self)
 
         self.popup = SelectionPopup(self.settings, self.translator, self.speech)
-        self.main_window = MainWindow(self)
+        self._settings_dialog: SettingsDialog | None = None
         self._tray: QSystemTrayIcon | None = None
         self._tray_menu: QMenu | None = None
-        self._tray_toggle_action = None
+        self._tray_actions: dict = {}
         self._tray_activated_handler = None
-        self._tray_hint_shown = False
 
         self.hooks = GlobalHookThread(self)
         self.hooks.set_popup_hwnd(self.popup.native_hwnd())
@@ -154,19 +152,20 @@ class AppController(QObject):
         ).start()
         if update_service.can_self_update() and update_service.is_configured():
             QTimer.singleShot(3000, lambda: self.check_for_updates(manual=False))
-        if minimized and self._tray is not None:
-            QTimer.singleShot(700, self._notify_background_running)
-        else:
-            QTimer.singleShot(0, self.main_window.show_window)
+        QTimer.singleShot(700, self._notify_background_running)
 
     def _notify_background_running(self) -> None:
         if self._tray is not None and not self.is_quitting:
             self._tray.showMessage(
-                t("Nov 正在后台运行"),
-                t("在任意应用中拖选文字，即可弹出翻译、查阅、朗读等工具。"),
+                t("Nov 已在右下角托盘运行"),
+                t("在任意应用中拖选文字即可呼出翻译弹窗；右键右下角托盘图标可打开设置或退出。"),
                 brand_icon(),
-                4000,
+                4500,
             )
+
+    def notify_running(self) -> None:
+        """再次启动 Nov 时通过托盘气泡提示已在运行，不弹出主界面。"""
+        self._notify_background_running()
 
     def cleanup(self) -> None:
         try:
@@ -188,7 +187,8 @@ class AppController(QObject):
                 pass
         try:
             self.popup.hide()
-            self.main_window.hide()
+            if self._settings_dialog is not None:
+                self._settings_dialog.hide()
         except Exception:
             pass
 
@@ -205,28 +205,68 @@ class AppController(QObject):
         self.app.quit()
 
     # ------------------------------------------------------------------ tray
-    def _make_tray_menu(self) -> tuple[QMenu, object]:
+    def _make_tray_menu(self) -> tuple[QMenu, dict]:
         menu = QMenu()
         menu.setStyleSheet(ui_theme.menu_qss())
-        act_open = menu.addAction(t("打开 Nov"))
-        act_open.triggered.connect(lambda: self.show_main())
-        toggle_action = menu.addAction(t("开启划词弹窗"))
-        toggle_action.setCheckable(True)
-        toggle_action.setChecked(bool(self.settings.get("enabled", True)))
-        toggle_action.triggered.connect(self.set_enabled)
-        act_settings = menu.addAction(t("设置…"))
-        act_settings.triggered.connect(lambda: self.show_main(1))
+        cfg = self.settings.snapshot()
+
+        header = menu.addAction(f"Nov v{APP_VERSION}")
+        header.setEnabled(False)
         menu.addSeparator()
+
+        toggle_action = menu.addAction(t("划词弹窗"))
+        toggle_action.setCheckable(True)
+        toggle_action.setChecked(bool(cfg.get("enabled", True)))
+        toggle_action.triggered.connect(self.set_enabled)
+
+        ai_action = menu.addAction(t("AI 增强翻译"))
+        ai_action.setCheckable(True)
+        ai_action.setChecked(bool(cfg.get("ai_enabled", False)))
+        ai_action.triggered.connect(self.set_ai_enabled)
+
+        autostart_action = menu.addAction(t("开机自动启动"))
+        autostart_action.setCheckable(True)
+        autostart_action.setChecked(bool(cfg.get("autostart", False)))
+        autostart_action.triggered.connect(self._on_tray_autostart)
+
+        menu.addSeparator()
+
+        theme_menu = menu.addMenu(t("主题"))
+        current_theme = ui_theme.normalize_theme(str(cfg.get("theme") or DEFAULT_THEME))
+        theme_actions: dict[str, object] = {}
+        for code, name_key in (("light", "浅色"), ("night", "深色"), ("warm", "暖色")):
+            act = theme_menu.addAction(t(name_key))
+            act.setCheckable(True)
+            act.setChecked(code == current_theme)
+            act.triggered.connect(lambda checked=False, c=code: self.set_theme(c))
+            theme_actions[code] = act
+
+        menu.addSeparator()
+
+        act_settings = menu.addAction(t("设置…"))
+        act_settings.triggered.connect(self.open_settings)
+        act_update = menu.addAction(t("检查更新…"))
+        act_update.triggered.connect(lambda: self.check_for_updates(manual=True))
+
+        menu.addSeparator()
+
         act_quit = menu.addAction(t("退出 Nov"))
         act_quit.triggered.connect(self.quit)
-        return menu, toggle_action
+
+        actions = {
+            "enabled": toggle_action,
+            "ai_enabled": ai_action,
+            "autostart": autostart_action,
+            "themes": theme_actions,
+        }
+        return menu, actions
 
     def _setup_tray(self) -> None:
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         tray = QSystemTrayIcon(brand_icon(), self)
-        tray.setToolTip("Nov")
-        menu, toggle_action = self._make_tray_menu()
+        tray.setToolTip(t("Nov · 划词助手"))
+        menu, actions = self._make_tray_menu()
         tray.setContextMenu(menu)
 
         self._tray_activated_handler = self._on_tray_activated
@@ -234,23 +274,35 @@ class AppController(QObject):
         tray.show()
         self._tray = tray
         self._tray_menu = menu
-        self._tray_toggle_action = toggle_action
+        self._tray_actions = actions
 
     def _rebuild_tray_menu(self) -> None:
         if self._tray is None:
             return
         old_menu = self._tray_menu
-        menu, toggle_action = self._make_tray_menu()
-        self._tray.setToolTip("Nov")
+        menu, actions = self._make_tray_menu()
+        self._tray.setToolTip(t("Nov · 划词助手"))
         self._tray.setContextMenu(menu)
         self._tray_menu = menu
-        self._tray_toggle_action = toggle_action
+        self._tray_actions = actions
         if old_menu is not None:
             old_menu.deleteLater()
 
     def _sync_tray(self, cfg: dict) -> None:
-        if self._tray_toggle_action is not None:
-            self._tray_toggle_action.setChecked(bool(cfg.get("enabled", True)))
+        actions = self._tray_actions or {}
+        toggle_action = actions.get("enabled")
+        if toggle_action is not None:
+            toggle_action.setChecked(bool(cfg.get("enabled", True)))
+        ai_action = actions.get("ai_enabled")
+        if ai_action is not None:
+            ai_action.setChecked(bool(cfg.get("ai_enabled", False)))
+        autostart_action = actions.get("autostart")
+        if autostart_action is not None:
+            autostart_action.setChecked(bool(cfg.get("autostart", False)))
+        theme_actions = actions.get("themes") or {}
+        current_theme = ui_theme.normalize_theme(str(cfg.get("theme") or DEFAULT_THEME))
+        for code, act in theme_actions.items():
+            act.setChecked(code == current_theme)
 
     def _on_settings_changed(self, cfg: dict) -> None:
         self._sync_tray(cfg)
@@ -269,17 +321,11 @@ class AppController(QObject):
             QTimer.singleShot(0, self._rebuild_ui)
 
     def _rebuild_ui(self, notify: str = "") -> None:
-        """界面语言或主题切换后重建弹窗、主窗口与托盘菜单，保留窗口位置与当前页面。"""
+        """界面语言或主题切换后重建弹窗、设置窗口与托盘菜单，保留设置窗口位置。"""
         self._ui_rebuild_pending = False
         if self.is_quitting:
             return
         old_popup = self.popup
-        old_window = self.main_window
-        was_visible = old_window.isVisible()
-        old_pos = old_window.pos()
-        was_placed = bool(getattr(old_window, "_placed", False))
-        page_index = old_window._stack.currentIndex()
-
         try:
             old_popup.dismiss()
         except Exception:
@@ -292,53 +338,49 @@ class AppController(QObject):
         popup.text_reselected.connect(self._on_popup_reselected)
         self.popup = popup
         self.hooks.set_popup_hwnd(popup.native_hwnd())
-
-        window = MainWindow(self)
-        if was_placed:
-            window.move(old_pos)
-            window._placed = True
-        window.switch_page(max(0, min(len(window._pages) - 1, page_index)))
-        self.main_window = window
-        if was_visible:
-            # 先显示新窗口再隐藏旧窗口：同位置无缝替换，界面不会出现消失再出现
-            window.show_window()
-        self._rebuild_tray_menu()
-        old_window.hide()
-
         old_popup.deleteLater()
-        old_window.deleteLater()
-        if notify and was_visible:
-            window.toast(notify)
+
+        self._rebuild_tray_menu()
+
+        old_dialog = self._settings_dialog
+        self._settings_dialog = None
+        was_visible = old_dialog is not None and old_dialog.isVisible()
+        old_pos = old_dialog.pos() if old_dialog is not None else None
+        if old_dialog is not None:
+            old_dialog.hide()
+            old_dialog.deleteLater()
+        if was_visible:
+            dialog = self._ensure_settings_dialog()
+            if old_pos is not None:
+                dialog.move(old_pos)
+                dialog._placed = True
+            dialog.show_dialog()
+            if notify:
+                dialog.toast(notify, 2000)
+        elif notify:
+            self._notify_update(notify, 2200)
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
-            self.show_main()
+            self.open_settings()
 
-    def on_main_window_hidden(self) -> None:
-        if self._tray is None:
-            self.quit()
-            return
-        if not self._tray_hint_shown:
-            self._tray_hint_shown = True
-            self._tray.showMessage(
-                t("Nov 已最小化到系统托盘"),
-                t("划词功能仍在后台运行。右键托盘图标可退出，左键单击可重新打开主界面。"),
-                brand_icon(),
-                3500,
-            )
+    def _ensure_settings_dialog(self) -> SettingsDialog:
+        if self._settings_dialog is None:
+            self._settings_dialog = SettingsDialog(self)
+        return self._settings_dialog
 
-    def show_main(self, page: int | None = None) -> None:
+    def open_settings(self) -> None:
+        """打开设置窗口（应用没有常驻主界面，所有设置都从托盘进入）。"""
         if self.is_quitting:
             return
-        if page is not None:
-            self.main_window.switch_page(page)
-        self.main_window.show_window()
+        dialog = self._ensure_settings_dialog()
+        dialog.show_dialog()
 
     # ------------------------------------------------------------------ auto update
     def _notify_update(self, text: str, duration: int = 2500) -> None:
         try:
-            if self.main_window.isVisible():
-                self.main_window.toast(text, duration)
+            if self._settings_dialog is not None and self._settings_dialog.isVisible():
+                self._settings_dialog.toast(text, duration)
             elif self._tray is not None:
                 self._tray.showMessage("Nov", text, brand_icon(), duration)
         except Exception:  # noqa: BLE001
@@ -470,8 +512,8 @@ class AppController(QObject):
         if now - self._last_download_toast_at >= 0.8:
             self._last_download_toast_at = now
             try:
-                if self.main_window.isVisible():
-                    self.main_window.toast(text, 2000)
+                if self._settings_dialog is not None and self._settings_dialog.isVisible():
+                    self._settings_dialog.toast(text, 2000)
             except Exception:  # noqa: BLE001
                 pass
 
@@ -521,11 +563,14 @@ class AppController(QObject):
             return
         self._update_prompt_open = True
         try:
-            if not self.main_window.isVisible():
-                self.show_main()
             self._set_ready_status(release.version)
+            parent = (
+                self._settings_dialog
+                if self._settings_dialog is not None and self._settings_dialog.isVisible()
+                else None
+            )
             accepted = show_message_dialog(
-                self.main_window,
+                parent,
                 t("发现新版本"),
                 t("新版本 v{version} 已下载完成，是否立即更新并重启 Nov？").format(version=release.version),
                 icon="info",
@@ -575,7 +620,7 @@ class AppController(QObject):
         return self.settings.update(patch)
 
     def set_theme(self, code: str) -> None:
-        """切换界面主题（light / night / warm），主窗口与划词弹窗同步生效。"""
+        """切换界面主题（light / night / warm），设置窗口与划词弹窗同步生效。"""
         code = str(code or DEFAULT_THEME)
         if code == self._theme and self.settings.get("theme") == code:
             return
@@ -587,6 +632,30 @@ class AppController(QObject):
         if not enabled:
             self._capture_generation += 1
             self.popup.dismiss()
+
+    def set_ai_enabled(self, enabled: bool) -> None:
+        """托盘快捷开关：AI 增强翻译；未配置接口时自动打开设置窗口。"""
+        enabled = bool(enabled)
+        self.settings.update({"ai_enabled": enabled})
+        if not enabled:
+            return
+        cfg = self.settings.snapshot()
+        if str(cfg.get("ai_base_url") or "").strip() and str(cfg.get("ai_model") or "").strip():
+            return
+        if self._tray is not None:
+            self._tray.showMessage("Nov", t("请先完成 AI 接口配置"), brand_icon(), 3500)
+        self.open_settings()
+
+    def _on_tray_autostart(self, checked: bool) -> None:
+        ok, error = self.set_autostart(checked)
+        self._sync_tray(self.settings.snapshot())
+        if not ok and self._tray is not None:
+            self._tray.showMessage(
+                "Nov",
+                t("设置开机自启失败：{error}").format(error=str(error)[:48]),
+                brand_icon(),
+                4000,
+            )
 
     def set_autostart(self, enabled: bool) -> tuple[bool, str]:
         ok, error = apply_autostart(bool(enabled))
@@ -617,7 +686,7 @@ class AppController(QObject):
             QTimer.singleShot(0, lambda: self._rebuild_ui(t("已重新加载数据")))
 
     def refresh_ui(self) -> None:
-        """刷新界面：原地重载最新代码并重建主窗口与弹窗，界面不消失、不重启进程。"""
+        """刷新界面：原地重载最新代码并重建弹窗、设置窗口与托盘菜单，不重启进程。"""
         if self.is_quitting:
             return
         cfg = self.settings.snapshot()
@@ -655,9 +724,9 @@ class AppController(QObject):
         icons_mod = sys.modules.get("nov.icons")
         if icons_mod is not None:
             globals()["brand_icon"] = icons_mod.brand_icon
-        main_window_mod = sys.modules.get("nov.ui.main_window")
-        if main_window_mod is not None:
-            globals()["MainWindow"] = main_window_mod.MainWindow
+        dialog_mod = sys.modules.get("nov.ui.settings_dialog")
+        if dialog_mod is not None:
+            globals()["SettingsDialog"] = dialog_mod.SettingsDialog
         popup_mod = sys.modules.get("nov.ui.popup")
         if popup_mod is not None:
             globals()["SelectionPopup"] = popup_mod.SelectionPopup
@@ -691,10 +760,7 @@ class AppController(QObject):
                 pass
 
         if failed:
-            try:
-                self.main_window.toast(t("刷新失败，请查看日志"), 2200)
-            except Exception:  # noqa: BLE001
-                pass
+            self._notify_update(t("刷新失败，请查看日志"), 2200)
             return
 
         self._ui_rebuild_pending = False
@@ -785,5 +851,5 @@ class AppController(QObject):
         self.hook_error = message
         if self._tray is not None:
             self._tray.showMessage(t("Nov：划词服务启动失败"), message, brand_icon(), 6000)
-        if self.main_window.isVisible():
-            self.main_window.toast(t("划词服务启动失败：{message}").format(message=message), 4000)
+        if self._settings_dialog is not None and self._settings_dialog.isVisible():
+            self._settings_dialog.toast(t("划词服务启动失败：{message}").format(message=message), 4000)

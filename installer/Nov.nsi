@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.13.0 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.14.0 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.13.0"
+  !define APP_VERSION "0.14.0"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."
@@ -125,8 +125,8 @@ LangString LANG_DETAIL_COPY ${LANG_ENGLISH} "Copying program files..."
 
 LangString LANG_FINISH_TITLE ${LANG_SIMPCHINESE} "Nov ${APP_VERSION} 安装完成"
 LangString LANG_FINISH_TITLE ${LANG_ENGLISH} "Nov ${APP_VERSION} installed"
-LangString LANG_FINISH_TEXT ${LANG_SIMPCHINESE} "Nov 已成功安装到你的电脑。$\r$\n$\r$\n现在即可启动 Nov：在任意应用中选中文字，就会弹出翻译、查阅、朗读、复制与搜索工具条。$\r$\n$\r$\n如需卸载，可在开始菜单中运行「卸载 Nov」，或在 Windows「设置 → 应用」中找到 Nov 进行卸载。"
-LangString LANG_FINISH_TEXT ${LANG_ENGLISH} "Nov has been installed on your computer.$\r$\n$\r$\nYou can start now: select text in any app to bring up the translation, lookup, pronunciation, copy, and search toolbar.$\r$\n$\r$\nTo uninstall, run $\"Uninstall Nov$\" from the Start Menu, or find Nov in Windows Settings > Apps."
+LangString LANG_FINISH_TEXT ${LANG_SIMPCHINESE} "Nov 已成功安装到你的电脑。$\r$\n$\r$\n启动后 Nov 不会弹出主界面，只在右下角系统托盘显示一个小图标：在任意应用中选中文字即可弹出翻译、查阅、朗读、复制与搜索工具条；右键托盘图标可切换划词弹窗、AI 增强翻译、开机自启动与主题，或打开设置窗口与退出。$\r$\n$\r$\n如需卸载，可在开始菜单中运行「卸载 Nov」，或在 Windows「设置 → 应用」中找到 Nov 进行卸载。"
+LangString LANG_FINISH_TEXT ${LANG_ENGLISH} "Nov has been installed on your computer.$\r$\n$\r$\nNov runs without a main window and only shows a small icon in the system tray: select text in any app to bring up the translation, lookup, pronunciation, copy, and search toolbar. Right-click the tray icon to toggle the selection popup, AI-enhanced translation, launch at startup, and theme, or to open settings or quit.$\r$\n$\r$\nTo uninstall, run $\"Uninstall Nov$\" from the Start Menu, or find Nov in Windows Settings > Apps."
 LangString LANG_FINISH_RUN ${LANG_SIMPCHINESE} "立即运行 Nov"
 LangString LANG_FINISH_RUN ${LANG_ENGLISH} "Launch Nov now"
 

@@ -241,5 +241,5 @@ class GlobalHookThread(QThread):
         fg = int(user32.GetForegroundWindow() or 0)
         if not fg:
             return
-        # 在 Nov 自身主窗口内框选文字时触发捕获；划词弹窗内部的框选由弹窗自身处理
+        # 在 Nov 自身窗口（设置窗口 / 划词弹窗）内框选文字时触发捕获；划词弹窗内部的框选由弹窗自身处理
         self.drag_selected.emit(x, y, fg)
