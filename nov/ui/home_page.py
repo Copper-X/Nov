@@ -380,6 +380,8 @@ class HomePage(QWidget):
             item = self._recent_body_layout.takeAt(0)
             w = item.widget()
             if w is not None:
+                # 先隐藏再脱离父窗口，避免可见控件短暂变成独立顶层窗口闪一下
+                w.hide()
                 w.setParent(None)
                 w.deleteLater()
 

@@ -71,6 +71,8 @@ def _clear_layout(layout) -> None:
         item = layout.takeAt(0)
         widget = item.widget()
         if widget is not None:
+            # 先隐藏再脱离父窗口，避免可见控件短暂变成独立顶层窗口闪一下
+            widget.hide()
             widget.setParent(None)
             widget.deleteLater()
         else:

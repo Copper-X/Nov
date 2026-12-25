@@ -351,6 +351,8 @@ class VocabPage(QWidget):
             item = self._list_layout.takeAt(0)
             w = item.widget()
             if w is not None:
+                # 先隐藏再脱离父窗口，避免可见控件短暂变成独立顶层窗口闪一下
+                w.hide()
                 w.setParent(None)
                 w.deleteLater()
         self._rows = {}
@@ -531,6 +533,8 @@ class VocabPage(QWidget):
             it = self._detail_layout.takeAt(0)
             w = it.widget()
             if w is not None:
+                # 先隐藏再脱离父窗口，避免可见控件短暂变成独立顶层窗口闪一下
+                w.hide()
                 w.setParent(None)
                 w.deleteLater()
             else:
@@ -540,6 +544,7 @@ class VocabPage(QWidget):
                         sub = lay.takeAt(0)
                         sw = sub.widget()
                         if sw is not None:
+                            sw.hide()
                             sw.setParent(None)
                             sw.deleteLater()
 
