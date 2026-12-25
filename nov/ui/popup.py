@@ -418,7 +418,7 @@ class TranslationView(QWidget):
         source_layout.setContentsMargins(12, 9, 12, 9)
         source_layout.setSpacing(0)
         self.source_label = QLabel("")
-        self.source_label.setFixedWidth(362)
+        self.source_label.setFixedWidth(INNER_W - 26)
         self.source_label.setWordWrap(True)
         self.source_label.setStyleSheet(f"color: {theme.SOURCE_TEXT}; font-size: 13px; background: transparent; border: none;")
         source_layout.addWidget(self.source_label)
@@ -837,7 +837,7 @@ class DictionaryView(QWidget):
         desc = QLabel(desc_text)
         desc.setWordWrap(True)
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        desc.setFixedWidth(320)
+        desc.setFixedWidth(INNER_W - 68)
         desc.setStyleSheet(f"color: {theme.MUTED}; font-size: 12.5px; line-height: 150%;")
         v.addWidget(desc, 0, Qt.AlignmentFlag.AlignHCenter)
         btn = PillButton(t("去翻译"), "translate", kind="soft", height=32, font_size=12.5, icon_size=15)
@@ -861,11 +861,11 @@ class DictionaryView(QWidget):
         self._set_pron_chips(chips)
 
         inner = QWidget()
-        inner.setFixedWidth(378)
+        inner.setFixedWidth(INNER_W - 10)
         v = QVBoxLayout(inner)
         v.setContentsMargins(2, 2, 10, 4)
         v.setSpacing(8)
-        content_w = 366
+        content_w = INNER_W - 22
 
         if not entry.senses:
             hint = QLabel(t("词典未收录标准释义，以下为网络释义与例句，仅供参考。"))
@@ -913,13 +913,13 @@ class DictionaryView(QWidget):
                 card_layout.setSpacing(4)
                 src = QLabel(example.source)
                 src.setWordWrap(True)
-                src.setFixedWidth(342)
+                src.setFixedWidth(INNER_W - 46)
                 src.setTextFormat(Qt.TextFormat.PlainText)
                 src.setStyleSheet(f"color: {theme.EXAMPLE_SRC}; font-size: 12.5px; background: transparent; border: none;")
                 card_layout.addWidget(src)
                 dst = QLabel(example.translation)
                 dst.setWordWrap(True)
-                dst.setFixedWidth(342)
+                dst.setFixedWidth(INNER_W - 46)
                 dst.setTextFormat(Qt.TextFormat.PlainText)
                 dst.setStyleSheet(f"color: {theme.MUTED}; font-size: 12.5px; background: transparent; border: none;")
                 card_layout.addWidget(dst)
@@ -1015,7 +1015,7 @@ class SelectionPopup(QWidget):
         # 按当前语言与字体自适应弹窗宽度，保证较长按钮文字完整显示
         toolbar_labels = [t("翻译"), t("查阅"), t("朗读"), t("复制"), t("搜索")]
         toolbar_widths = [_tool_button_width(label) for label in toolbar_labels]
-        CARD_W = max(424, 63 + sum(toolbar_widths) + 2 * (len(toolbar_widths) - 1) + 15)
+        CARD_W = max(320, 63 + sum(toolbar_widths) + 2 * (len(toolbar_widths) - 1) + 15)
         INNER_W = CARD_W - 36
 
         outer = QVBoxLayout(self)

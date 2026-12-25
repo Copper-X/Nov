@@ -100,7 +100,6 @@ class AppController(QObject):
         self._settings_dialog: SettingsDialog | None = None
         self._tray: QSystemTrayIcon | None = None
         self._tray_menu: QMenu | None = None
-        self._tray_actions: dict = {}
 
         self.hooks = GlobalHookThread(self)
         self.hooks.set_popup_hwnd(self.popup.native_hwnd())
@@ -203,30 +202,12 @@ class AppController(QObject):
         self.app.quit()
 
     # ------------------------------------------------------------------ tray
-    def _make_tray_menu(self) -> tuple[QMenu, dict]:
+    def _make_tray_menu(self) -> QMenu:
         menu = QMenu()
         menu.setStyleSheet(ui_theme.menu_qss())
-        cfg = self.settings.snapshot()
 
         header = menu.addAction(f"Nov v{APP_VERSION}")
         header.setEnabled(False)
-        menu.addSeparator()
-
-        toggle_action = menu.addAction(t("划词弹窗"))
-        toggle_action.setCheckable(True)
-        toggle_action.setChecked(bool(cfg.get("enabled", True)))
-        toggle_action.triggered.connect(self.set_enabled)
-
-        ai_action = menu.addAction(t("AI 增强翻译"))
-        ai_action.setCheckable(True)
-        ai_action.setChecked(bool(cfg.get("ai_enabled", False)))
-        ai_action.triggered.connect(self.set_ai_enabled)
-
-        autostart_action = menu.addAction(t("开机自动启动"))
-        autostart_action.setCheckable(True)
-        autostart_action.setChecked(bool(cfg.get("autostart", False)))
-        autostart_action.triggered.connect(self._on_tray_autostart)
-
         menu.addSeparator()
 
         act_settings = menu.addAction(t("设置…"))
@@ -238,53 +219,32 @@ class AppController(QObject):
 
         act_quit = menu.addAction(t("退出 Nov"))
         act_quit.triggered.connect(self.quit)
-
-        actions = {
-            "enabled": toggle_action,
-            "ai_enabled": ai_action,
-            "autostart": autostart_action,
-        }
-        return menu, actions
+        return menu
 
     def _setup_tray(self) -> None:
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         tray = QSystemTrayIcon(brand_icon(), self)
         tray.setToolTip(t("Nov · 划词助手"))
-        menu, actions = self._make_tray_menu()
+        menu = self._make_tray_menu()
         tray.setContextMenu(menu)
         # 左键点击托盘图标不做任何操作，只有右键菜单里的「设置…」才打开设置窗口
         tray.show()
         self._tray = tray
         self._tray_menu = menu
-        self._tray_actions = actions
 
     def _rebuild_tray_menu(self) -> None:
         if self._tray is None:
             return
         old_menu = self._tray_menu
-        menu, actions = self._make_tray_menu()
+        menu = self._make_tray_menu()
         self._tray.setToolTip(t("Nov · 划词助手"))
         self._tray.setContextMenu(menu)
         self._tray_menu = menu
-        self._tray_actions = actions
         if old_menu is not None:
             old_menu.deleteLater()
 
-    def _sync_tray(self, cfg: dict) -> None:
-        actions = self._tray_actions or {}
-        toggle_action = actions.get("enabled")
-        if toggle_action is not None:
-            toggle_action.setChecked(bool(cfg.get("enabled", True)))
-        ai_action = actions.get("ai_enabled")
-        if ai_action is not None:
-            ai_action.setChecked(bool(cfg.get("ai_enabled", False)))
-        autostart_action = actions.get("autostart")
-        if autostart_action is not None:
-            autostart_action.setChecked(bool(cfg.get("autostart", False)))
-
     def _on_settings_changed(self, cfg: dict) -> None:
-        self._sync_tray(cfg)
         language = canonical_ui_language(cfg.get("ui_language"))
         if language != self._ui_language:
             self._ui_language = set_language(language)
@@ -587,37 +547,6 @@ class AppController(QObject):
     def update_settings(self, patch: dict) -> dict:
         return self.settings.update(patch)
 
-    def set_enabled(self, enabled: bool) -> None:
-        enabled = bool(enabled)
-        self.settings.update({"enabled": enabled})
-        if not enabled:
-            self._capture_generation += 1
-            self.popup.dismiss()
-
-    def set_ai_enabled(self, enabled: bool) -> None:
-        """托盘快捷开关：AI 增强翻译；未配置接口时自动打开设置窗口。"""
-        enabled = bool(enabled)
-        self.settings.update({"ai_enabled": enabled})
-        if not enabled:
-            return
-        cfg = self.settings.snapshot()
-        if str(cfg.get("ai_base_url") or "").strip() and str(cfg.get("ai_model") or "").strip():
-            return
-        if self._tray is not None:
-            self._tray.showMessage("Nov", t("请先完成 AI 接口配置"), brand_icon(), 3500)
-        self.open_settings()
-
-    def _on_tray_autostart(self, checked: bool) -> None:
-        ok, error = self.set_autostart(checked)
-        self._sync_tray(self.settings.snapshot())
-        if not ok and self._tray is not None:
-            self._tray.showMessage(
-                "Nov",
-                t("设置开机自启失败：{error}").format(error=str(error)[:48]),
-                brand_icon(),
-                4000,
-            )
-
     def set_autostart(self, enabled: bool) -> tuple[bool, str]:
         ok, error = apply_autostart(bool(enabled))
         if ok:
@@ -630,7 +559,6 @@ class AppController(QObject):
         self.settings.load()
         self.history.load()
         cfg = self.settings.snapshot()
-        self._sync_tray(cfg)
 
         language = canonical_ui_language(cfg.get("ui_language"))
         if language != self._ui_language:
@@ -669,7 +597,6 @@ class AppController(QObject):
                 self.settings = new_settings
                 self.settings.changed.connect(self._on_settings_changed)
                 old_settings.deleteLater()
-            self._sync_tray(self.settings.snapshot())
 
         # reload 后 app 模块里通过 from ... import 绑定的仍是旧对象，这里重新绑定到新对象
         i18n_mod = sys.modules.get("nov.i18n")

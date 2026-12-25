@@ -118,7 +118,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "未返回译文": "No translation returned",
         # concise settings
         "自定义 Nov 的偏好设置。": "Customize Nov's preferences.",
-        "划词弹窗": "Selection popup",
         "开机自启": "Launch at startup",
         "登录 Windows 后自动启动。": "Starts automatically after signing in to Windows.",
         "语音": "Voice",
@@ -167,7 +166,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "Nov 设置": "Nov Settings",
         "在任意应用中拖选文字即可呼出翻译弹窗；右键右下角托盘图标可打开设置或退出。": "Select text in any app to bring up the translation popup. Right-click the tray icon at the bottom-right to open settings or quit.",
         "检查更新…": "Check for updates…",
-        "请先完成 AI 接口配置": "Please configure the AI API first",
         "切换或编辑模型；修改接口地址或模型名称会自动保存为新模型。": "Switch or edit models; changing the API URL or model name saves it as a new model automatically.",
     },
 }
