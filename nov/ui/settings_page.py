@@ -21,6 +21,7 @@ from .. import __version__
 from ..config import canonical_model_name, delete_profile_patch, ensure_profile, profile_display_label
 from ..i18n import localized_language_label, t
 from ..languages import (
+    canonical_lang,
     fallback_second_language,
     mainstream_languages,
 )
@@ -973,11 +974,13 @@ class SettingsPage(QWidget):
                     edit.setText(value)
                 edit.blockSignals(False)
 
-            first_label = localized_language_label(cfg.get("first_language"))
+            first_code = canonical_lang(cfg.get("first_language")) or "zh-CN"
+            first_label = localized_language_label(first_code)
             second_label = localized_language_label(cfg.get("second_language"))
+            other_label = localized_language_label("en" if first_code == "zh-CN" else "zh-CN")
             self._lang_example.setText(
-                t("当前规则：框选其他语言 → 译为 {first}；框选 {first} → 译为 {second}").format(
-                    first=first_label, second=second_label
+                t("当前规则：框选 {other} → 译为 {first}；框选 {first} → 译为 {second}").format(
+                    other=other_label, first=first_label, second=second_label
                 )
             )
         finally:

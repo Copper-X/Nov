@@ -1,11 +1,11 @@
 ﻿; Nov 安装 / 卸载程序（NSIS Modern UI 2）
 ; 构建时可通过 /D 覆盖以下变量：
-;   makensis /DAPP_VERSION=0.12.0 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
+;   makensis /DAPP_VERSION=0.13.0 /DSRC_ROOT="C:\path\to\Nov" /DOUT_FILE="...\InstallNov.exe" installer\Nov.nsi
 
 Unicode true
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.12.0"
+  !define APP_VERSION "0.13.0"
 !endif
 !ifndef SRC_ROOT
   !define SRC_ROOT ".."
@@ -88,8 +88,8 @@ UninstPage custom un.DataPageCreate un.DataPageLeave
 ; ---------------------------------------------------------------- 多语言文案
 LangString LANG_WELCOME_TITLE ${LANG_SIMPCHINESE} "欢迎安装 Nov ${APP_VERSION}"
 LangString LANG_WELCOME_TITLE ${LANG_ENGLISH} "Welcome to Nov ${APP_VERSION} Setup"
-LangString LANG_WELCOME_TEXT ${LANG_SIMPCHINESE} "Nov（十一月）是一款轻巧的 Windows 桌面翻译与查词工具。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
-LangString LANG_WELCOME_TEXT ${LANG_ENGLISH} "Nov is a lightweight Windows app for translation and dictionary lookup.$\r$\n$\r$\nSelect text in any app to translate, look up words, and hear pronunciation. Sentence translations include key phrases and grammar notes.$\r$\n$\r$\nClick Next to continue. You can choose the install folder and shortcuts.$\r$\n$\r$\nNote: keep the app folder and this installer in the same directory."
+LangString LANG_WELCOME_TEXT ${LANG_SIMPCHINESE} "Nov（十一月）是一款面向中文用户的 Windows 英语学习与中英互译工具。$\r$\n$\r$\n选中任意文字即可呼出弹窗，快速翻译、查词与朗读；翻译句子后还会给出句中的固定短语与重点结构。$\r$\n$\r$\n点击「下一步」继续。你可以选择安装位置，以及是否创建桌面和开始菜单快捷方式。$\r$\n$\r$\n提示：请保持安装包中的 app 文件夹与本安装程序位于同一目录。"
+LangString LANG_WELCOME_TEXT ${LANG_ENGLISH} "Nov is a Windows tool for Chinese users learning English and translating between Chinese and English.$\r$\n$\r$\nSelect text in any app to translate, look up words, and hear pronunciation. Sentence translations include key phrases and grammar notes.$\r$\n$\r$\nClick Next to continue. You can choose the install folder and shortcuts.$\r$\n$\r$\nNote: keep the app folder and this installer in the same directory."
 
 LangString LANG_ABORT_CONFIRM ${LANG_SIMPCHINESE} "确定要退出 Nov 安装程序吗？"
 LangString LANG_ABORT_CONFIRM ${LANG_ENGLISH} "Are you sure you want to quit Nov Setup?"

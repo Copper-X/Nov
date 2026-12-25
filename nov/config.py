@@ -129,7 +129,7 @@ def validate_settings(raw: dict[str, Any]) -> dict[str, Any]:
 
     first = canonical_lang(data.get("first_language")) or "zh-CN"
     second = canonical_lang(data.get("second_language")) or "en"
-    # 目标语言仅保留主流语言集合，旧配置里的其他语言回退到默认值
+    # 目标语言仅支持中文与英文，旧配置里的其他语言回退到默认值
     if first not in _MAINSTREAM_CODES:
         first = "zh-CN"
     if second not in _MAINSTREAM_CODES:

@@ -389,8 +389,10 @@ class TranslationView(QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(6)
         grid.setVerticalSpacing(6)
-        cell_w = max(66, (INNER_W - 20 - 18) // 4)
-        for index, lang in enumerate(mainstream_languages()):
+        langs = mainstream_languages()
+        cols = max(1, min(4, len(langs)))
+        cell_w = max(66, (INNER_W - 20 - 6 * (cols - 1)) // cols)
+        for index, lang in enumerate(langs):
             btn = PillButton(
                 localized_language_label(lang.code),
                 None,
@@ -401,7 +403,7 @@ class TranslationView(QWidget):
                 min_width=cell_w,
             )
             btn.clicked.connect(lambda code=lang.code: self._choose_target(code))
-            grid.addWidget(btn, index // 4, index % 4)
+            grid.addWidget(btn, index // cols, index % cols)
             self._target_buttons[lang.code] = btn
         picker_layout.addLayout(grid)
         self._picker.setVisible(False)
