@@ -1625,18 +1625,16 @@ class SelectionPopup(QWidget):
     def _toggle_save(self) -> None:
         existing = self._vocab.find_by_text(self._text)
         if existing is not None:
-            # 已收藏时再点一次直接取消收藏，不再二次确认
+            # 已收藏时再点一次直接取消收藏，不再二次确认；按钮状态变化即反馈，不弹提示气泡
             self._vocab.remove(existing["id"])
             self._set_save_button_state()
-            self._toast_popup(t("已移出生词本"))
             return
         translation = self._translation.text if self._translation is not None else ""
         if not translation and self._dictionary is not None and self._dictionary.has_content:
             translation = self._dictionary.primary_meaning
         lang = canonical_lang(self._detected_lang) or (self._detected_lang if self._detected_lang != "auto" else "")
-        _item, added = self._vocab.add(self._text, translation, lang or "", source="selection")
+        _item, _added = self._vocab.add(self._text, translation, lang or "", source="selection")
         self._set_save_button_state()
-        self._toast_popup(t("已加入生词本") if added else t("已在生词本中"))
         self.activity.emit("save", translation)
 
     def _search_web(self) -> None:
