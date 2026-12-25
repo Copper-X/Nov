@@ -1,4 +1,4 @@
-"""设置页：界面主题、语言偏好、划词开关、朗读与 AI 增强翻译配置（修改自动保存）。"""
+"""设置页：语言偏好、划词开关、朗读与 AI 增强翻译配置（修改自动保存）。"""
 
 from __future__ import annotations
 
@@ -31,12 +31,6 @@ from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleS
 # 界面语言与目标语言共用同一组主流语言
 _LANG_OPTIONS = [(lang.code, lang.label) for lang in mainstream_languages()]
 _UI_LANG_OPTIONS = list(_LANG_OPTIONS)
-
-_THEME_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("light", "浅色"),
-    ("night", "深色"),
-    ("warm", "暖色"),
-)
 
 
 def _rate_text(value: int) -> str:
@@ -149,7 +143,6 @@ class SettingsPage(QWidget):
         root.addWidget(scroll, 1)
 
         self._sections: dict[str, tuple[_SectionHeader, QWidget]] = {}
-        content_layout.addWidget(self._build_theme_card())
         content_layout.addWidget(self._build_language_card())
         content_layout.addWidget(self._build_general_card())
         content_layout.addWidget(self._build_speech_card())
@@ -260,29 +253,6 @@ class SettingsPage(QWidget):
         return row
 
     # ------------------------------------------------------------------ cards
-    def _build_theme_card(self) -> QFrame:
-        card, layout = self._make_card("theme", "layers", t("主题"))
-        self._theme_select = SelectBox(
-            [(code, t(name_key)) for code, name_key in _THEME_OPTIONS],
-            theme.DEFAULT_THEME,
-            width=190,
-            height=36,
-        )
-        self._theme_select.setToolTip(t("同时应用于设置窗口与划词弹窗。"))
-        self._theme_select.changed.connect(self._on_theme_changed)
-
-        row = QWidget()
-        row.setStyleSheet("background: transparent; border: none;")
-        rh = QHBoxLayout(row)
-        rh.setContentsMargins(0, 2, 0, 2)
-        rh.setSpacing(12)
-        desc = QLabel(t("同时应用于设置窗口与划词弹窗。"))
-        desc.setStyleSheet(f"color: {theme.MUTED}; font-size: 11.5px; background: transparent;")
-        rh.addWidget(desc, 1)
-        rh.addWidget(self._theme_select, 0, Qt.AlignmentFlag.AlignVCenter)
-        layout.addWidget(row)
-        return card
-
     def _build_language_card(self) -> QFrame:
         card, layout = self._make_card("language", "translate", t("语言"))
 
@@ -714,11 +684,6 @@ class SettingsPage(QWidget):
             return
         self._controller.update_settings(patch)
 
-    def _on_theme_changed(self, code: str) -> None:
-        if self._loading:
-            return
-        self._controller.set_theme(code)
-
     def _on_ui_language(self, code: str) -> None:
         self._push({"ui_language": code})
 
@@ -923,8 +888,6 @@ class SettingsPage(QWidget):
     def _load_values(self, cfg: dict) -> None:
         self._loading = True
         try:
-            theme_code = theme.normalize_theme(str(cfg.get("theme", theme.DEFAULT_THEME)))
-            self._theme_select.set_value(theme_code, emit=False)
             self._ui_language.set_value(cfg.get("ui_language", "zh-CN"), emit=False)
             self._target.set_value(cfg.get("first_language", "zh-CN"), emit=False)
             self._sw_enabled.setChecked(bool(cfg.get("enabled", True)), emit=False)

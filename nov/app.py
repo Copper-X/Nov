@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from . import __version__ as APP_VERSION
 from .async_utils import AsyncRunner
 from .capture import capture_selected_text
-from .config import DEFAULT_THEME, SettingsStore, apply_autostart, data_dir, project_root
+from .config import SettingsStore, apply_autostart, data_dir, project_root
 from .hooks import GlobalHookThread
 from .i18n import canonical_ui_language, set_language, t
 from .icons import brand_icon
@@ -89,7 +89,6 @@ class AppController(QObject):
         base = data_dir()
         self.settings = SettingsStore(base / "settings.json", self)
         self._ui_language = set_language(self.settings.get("ui_language", "zh-CN"))
-        self._theme = ui_theme.set_theme(self.settings.get("theme", DEFAULT_THEME))
         ui_theme.apply_theme(app)
         self._ui_rebuild_pending = False
         self.history = HistoryStore(base / "history.json", self)
@@ -102,7 +101,6 @@ class AppController(QObject):
         self._tray: QSystemTrayIcon | None = None
         self._tray_menu: QMenu | None = None
         self._tray_actions: dict = {}
-        self._tray_activated_handler = None
 
         self.hooks = GlobalHookThread(self)
         self.hooks.set_popup_hwnd(self.popup.native_hwnd())
@@ -231,18 +229,6 @@ class AppController(QObject):
 
         menu.addSeparator()
 
-        theme_menu = menu.addMenu(t("主题"))
-        current_theme = ui_theme.normalize_theme(str(cfg.get("theme") or DEFAULT_THEME))
-        theme_actions: dict[str, object] = {}
-        for code, name_key in (("light", "浅色"), ("night", "深色"), ("warm", "暖色")):
-            act = theme_menu.addAction(t(name_key))
-            act.setCheckable(True)
-            act.setChecked(code == current_theme)
-            act.triggered.connect(lambda checked=False, c=code: self.set_theme(c))
-            theme_actions[code] = act
-
-        menu.addSeparator()
-
         act_settings = menu.addAction(t("设置…"))
         act_settings.triggered.connect(self.open_settings)
         act_update = menu.addAction(t("检查更新…"))
@@ -257,7 +243,6 @@ class AppController(QObject):
             "enabled": toggle_action,
             "ai_enabled": ai_action,
             "autostart": autostart_action,
-            "themes": theme_actions,
         }
         return menu, actions
 
@@ -268,9 +253,7 @@ class AppController(QObject):
         tray.setToolTip(t("Nov · 划词助手"))
         menu, actions = self._make_tray_menu()
         tray.setContextMenu(menu)
-
-        self._tray_activated_handler = self._on_tray_activated
-        tray.activated.connect(self._tray_activated_handler)
+        # 左键点击托盘图标不做任何操作，只有右键菜单里的「设置…」才打开设置窗口
         tray.show()
         self._tray = tray
         self._tray_menu = menu
@@ -299,29 +282,18 @@ class AppController(QObject):
         autostart_action = actions.get("autostart")
         if autostart_action is not None:
             autostart_action.setChecked(bool(cfg.get("autostart", False)))
-        theme_actions = actions.get("themes") or {}
-        current_theme = ui_theme.normalize_theme(str(cfg.get("theme") or DEFAULT_THEME))
-        for code, act in theme_actions.items():
-            act.setChecked(code == current_theme)
 
     def _on_settings_changed(self, cfg: dict) -> None:
         self._sync_tray(cfg)
-        changed = False
         language = canonical_ui_language(cfg.get("ui_language"))
         if language != self._ui_language:
             self._ui_language = set_language(language)
-            changed = True
-        theme_code = str(cfg.get("theme") or DEFAULT_THEME)
-        if theme_code != self._theme:
-            self._theme = ui_theme.set_theme(theme_code)
-            ui_theme.apply_theme(self.app)
-            changed = True
-        if changed and not self._ui_rebuild_pending:
-            self._ui_rebuild_pending = True
-            QTimer.singleShot(0, self._rebuild_ui)
+            if not self._ui_rebuild_pending:
+                self._ui_rebuild_pending = True
+                QTimer.singleShot(0, self._rebuild_ui)
 
     def _rebuild_ui(self, notify: str = "") -> None:
-        """界面语言或主题切换后重建弹窗、设置窗口与托盘菜单，保留设置窗口位置。"""
+        """界面语言切换后重建弹窗、设置窗口与托盘菜单，保留设置窗口位置。"""
         self._ui_rebuild_pending = False
         if self.is_quitting:
             return
@@ -359,10 +331,6 @@ class AppController(QObject):
                 dialog.toast(notify, 2000)
         elif notify:
             self._notify_update(notify, 2200)
-
-    def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
-        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
-            self.open_settings()
 
     def _ensure_settings_dialog(self) -> SettingsDialog:
         if self._settings_dialog is None:
@@ -619,13 +587,6 @@ class AppController(QObject):
     def update_settings(self, patch: dict) -> dict:
         return self.settings.update(patch)
 
-    def set_theme(self, code: str) -> None:
-        """切换界面主题（light / night / warm），设置窗口与划词弹窗同步生效。"""
-        code = str(code or DEFAULT_THEME)
-        if code == self._theme and self.settings.get("theme") == code:
-            return
-        self.settings.update({"theme": code})
-
     def set_enabled(self, enabled: bool) -> None:
         enabled = bool(enabled)
         self.settings.update({"enabled": enabled})
@@ -674,10 +635,6 @@ class AppController(QObject):
         language = canonical_ui_language(cfg.get("ui_language"))
         if language != self._ui_language:
             self._ui_language = set_language(language)
-        theme_code = str(cfg.get("theme") or DEFAULT_THEME)
-        if theme_code != self._theme:
-            self._theme = ui_theme.set_theme(theme_code)
-            ui_theme.apply_theme(self.app)
         if not cfg.get("enabled", True):
             self._capture_generation += 1
             self.popup.dismiss()
@@ -691,7 +648,6 @@ class AppController(QObject):
             return
         cfg = self.settings.snapshot()
         ui_language = canonical_ui_language(cfg.get("ui_language"))
-        theme_code = str(cfg.get("theme") or DEFAULT_THEME)
 
         failed = _reload_modules_in_place()
 
@@ -749,9 +705,8 @@ class AppController(QObject):
                 log.exception("failed to recreate speech service during refresh")
                 self.speech = old_speech
 
-        # 模块重载会把语言与主题重置为默认值，重新应用当前设置
+        # 模块重载会把语言重置为默认值，重新应用当前设置
         self._ui_language = set_language(ui_language)
-        self._theme = ui_theme.set_theme(theme_code)
         ui_theme.apply_theme(self.app)
         if self._tray is not None:
             try:

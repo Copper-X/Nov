@@ -1012,7 +1012,7 @@ class SelectionPopup(QWidget):
     # ------------------------------------------------------------------ UI
     def _build_ui(self) -> None:
         global CARD_W, INNER_W
-        # 按当前语言与主题字体自适应弹窗宽度，保证俄语 / 德语等较长按钮文字完整显示
+        # 按当前语言与字体自适应弹窗宽度，保证较长按钮文字完整显示
         toolbar_labels = [t("翻译"), t("查阅"), t("朗读"), t("复制"), t("搜索")]
         toolbar_widths = [_tool_button_width(label) for label in toolbar_labels]
         CARD_W = max(424, 63 + sum(toolbar_widths) + 2 * (len(toolbar_widths) - 1) + 15)

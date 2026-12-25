@@ -81,9 +81,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "已关闭开机自动启动": "Launch at startup disabled",
         "仅支持 Windows": "Windows only",
         # theme
-        "浅色": "Light",
-        "深色": "Night",
-        "暖色": "Warm",
         # context menu / refresh
         "已重新加载数据": "Data reloaded",
         # popup translation view
@@ -126,7 +123,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "未返回译文": "No translation returned",
         # concise settings
         "自定义 Nov 的偏好设置。": "Customize Nov's preferences.",
-        "主题": "Theme",
         "修改后立即生效。": "Changes apply immediately.",
         "通用": "General",
         "划词弹窗": "Selection popup",
@@ -184,7 +180,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "检查更新…": "Check for updates…",
         "请先完成 AI 接口配置": "Please configure the AI API first",
         "切换或编辑模型；修改接口地址或模型名称会自动保存为新模型。": "Switch or edit models; changing the API URL or model name saves it as a new model automatically.",
-        "同时应用于设置窗口与划词弹窗。": "Applies to the settings window and selection popup.",
     },
 }
 

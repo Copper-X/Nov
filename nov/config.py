@@ -18,8 +18,6 @@ from .i18n import canonical_ui_language, t
 from .languages import MAINSTREAM_LANGUAGE_CODES, canonical_lang, fallback_second_language, LANGUAGES
 
 
-THEME_CODES: tuple[str, ...] = ("light", "night", "warm")
-DEFAULT_THEME = "light"
 # 不再内置任何免 Key 免费模型；以下为历史测试/内置使用过的端点，校验时自动清理残留配置
 _LEGACY_FREE_HOSTS = {
     "text.pollinations.ai",
@@ -28,8 +26,6 @@ _LEGACY_FREE_HOSTS = {
     "api.apisfreellm.com",
 }
 _LEGACY_FREE_MODELS = {"free-ai", "openai-fast", "openai"}
-# 兼容 1.10.0 及更早版本保存的主题代码
-_THEME_ALIASES: dict[str, str] = {"mist": "light", "paper": "warm"}
 # 界面显示别名：键为实际调用用的模型 ID，值为界面展示名称（调用接口时仍使用真实 ID）
 MODEL_DISPLAY_ALIASES: dict[str, str] = {
     "deepseek-flash": "deepseek-v4.1-flash-1214",
@@ -52,7 +48,6 @@ def canonical_model_name(name: Any) -> str:
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "ui_language": "zh-CN",
-    "theme": DEFAULT_THEME,
     "first_language": "zh-CN",
     "second_language": "en",
     "enabled": True,
@@ -113,9 +108,6 @@ def validate_settings(raw: dict[str, Any]) -> dict[str, Any]:
                 data[key] = raw[key]
 
     data["ui_language"] = canonical_ui_language(data.get("ui_language"))
-    theme_code = str(data.get("theme") or DEFAULT_THEME).strip().lower()
-    theme_code = _THEME_ALIASES.get(theme_code, theme_code)
-    data["theme"] = theme_code if theme_code in THEME_CODES else DEFAULT_THEME
 
     for key in (
         "enabled",
