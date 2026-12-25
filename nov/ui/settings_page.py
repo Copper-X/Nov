@@ -19,18 +19,9 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..config import canonical_model_name, delete_profile_patch, ensure_profile, profile_display_label
-from ..i18n import localized_language_label, t
-from ..languages import (
-    canonical_lang,
-    fallback_second_language,
-    mainstream_languages,
-)
+from ..i18n import t
 from . import theme
 from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleSwitch, confirm_delete, enable_text_selection
-
-# 界面语言与目标语言共用同一组主流语言
-_LANG_OPTIONS = [(lang.code, lang.label) for lang in mainstream_languages()]
-_UI_LANG_OPTIONS = list(_LANG_OPTIONS)
 
 
 def _rate_text(value: int) -> str:
@@ -143,8 +134,7 @@ class SettingsPage(QWidget):
         root.addWidget(scroll, 1)
 
         self._sections: dict[str, tuple[_SectionHeader, QWidget]] = {}
-        content_layout.addWidget(self._build_language_card())
-        content_layout.addWidget(self._build_general_card())
+        content_layout.addWidget(self._build_autostart_card())
         content_layout.addWidget(self._build_speech_card())
         content_layout.addWidget(self._build_ai_card())
         content_layout.addWidget(self._build_update_card())
@@ -253,70 +243,11 @@ class SettingsPage(QWidget):
         return row
 
     # ------------------------------------------------------------------ cards
-    def _build_language_card(self) -> QFrame:
-        card, layout = self._make_card("language", "translate", t("语言"))
-
-        self._ui_language = SelectBox(_UI_LANG_OPTIONS, "zh-CN", width=190, height=36)
-        self._ui_language.changed.connect(self._on_ui_language)
-        layout.addWidget(self._setting_row(t("界面语言"), t("修改后立即生效。"), self._ui_language))
-        layout.addWidget(self._divider())
-
-        self._target = SelectBox(_LANG_OPTIONS, "zh-CN", width=190, height=36)
-        self._target.changed.connect(self._on_target_language)
-        layout.addWidget(
-            self._setting_row(
-                t("目标语言"),
-                t("框选内容默认翻译成该语言。"),
-                self._target,
-            )
-        )
-
-        example_box = QFrame()
-        example_box.setStyleSheet(f"QFrame {{ background-color: {theme.SURFACE_HOVER}; border: none; border-radius: 10px; }}")
-        eh = QHBoxLayout(example_box)
-        eh.setContentsMargins(12, 8, 12, 8)
-        eh.setSpacing(8)
-        eh.addWidget(IconWidget("info", theme.MUTED, 15))
-        self._lang_example = QLabel("")
-        self._lang_example.setStyleSheet(f"color: {theme.SOURCE_TEXT}; font-size: 12px; background: transparent;")
-        eh.addWidget(self._lang_example, 1)
-        layout.addWidget(example_box)
-        return card
-
-    def _build_general_card(self) -> QFrame:
-        card, layout = self._make_card("general", "mouse_pointer", t("通用"))
-
-        self._sw_enabled = ToggleSwitch(True)
-        self._sw_enabled.toggled.connect(self._on_enabled_toggled)
-        layout.addWidget(self._setting_row(t("划词弹窗"), t("拖选文字后自动弹出工具条。"), self._sw_enabled))
-        layout.addWidget(self._divider())
-
+    def _build_autostart_card(self) -> QFrame:
+        card, layout = self._make_card("autostart", "zap", t("开机自动启动"))
         self._sw_autostart = ToggleSwitch(False)
         self._sw_autostart.toggled.connect(self._on_autostart_toggled)
         layout.addWidget(self._setting_row(t("开机自启"), t("登录 Windows 后自动启动。"), self._sw_autostart))
-
-        hints = QFrame()
-        hints.setStyleSheet(f"QFrame {{ background-color: {theme.SURFACE_ALT}; border: none; border-radius: 10px; }}")
-        hh = QHBoxLayout(hints)
-        hh.setContentsMargins(12, 8, 12, 8)
-        hh.setSpacing(16)
-        for icon_name, text in (
-            ("info", t("Esc 关闭弹窗")),
-            ("mouse_pointer", t("不抢焦点，选中不丢失")),
-            ("layers", t("原剪贴板无损还原")),
-        ):
-            item = QWidget()
-            item.setStyleSheet("background: transparent;")
-            ih = QHBoxLayout(item)
-            ih.setContentsMargins(0, 0, 0, 0)
-            ih.setSpacing(6)
-            ih.addWidget(IconWidget(icon_name, theme.MUTED, 14))
-            lab = QLabel(text)
-            lab.setStyleSheet(f"color: {theme.MUTED}; font-size: 11.5px; background: transparent;")
-            ih.addWidget(lab)
-            hh.addWidget(item)
-        hh.addStretch(1)
-        layout.addWidget(hints)
         return card
 
     def _build_update_card(self) -> QFrame:
@@ -684,20 +615,6 @@ class SettingsPage(QWidget):
             return
         self._controller.update_settings(patch)
 
-    def _on_ui_language(self, code: str) -> None:
-        self._push({"ui_language": code})
-
-    def _on_target_language(self, code: str) -> None:
-        patch = {"first_language": code}
-        if self._settings.get("second_language") == code:
-            patch["second_language"] = fallback_second_language(code)
-        self._push(patch)
-
-    def _on_enabled_toggled(self, checked: bool) -> None:
-        if self._loading:
-            return
-        self._controller.set_enabled(checked)
-
     def _on_autostart_toggled(self, checked: bool) -> None:
         if self._loading:
             return
@@ -888,9 +805,6 @@ class SettingsPage(QWidget):
     def _load_values(self, cfg: dict) -> None:
         self._loading = True
         try:
-            self._ui_language.set_value(cfg.get("ui_language", "zh-CN"), emit=False)
-            self._target.set_value(cfg.get("first_language", "zh-CN"), emit=False)
-            self._sw_enabled.setChecked(bool(cfg.get("enabled", True)), emit=False)
             self._sw_autostart.setChecked(bool(cfg.get("autostart", False)), emit=False)
             self._sw_online.setChecked(bool(cfg.get("tts_online", True)), emit=False)
             self._sw_ai.setChecked(bool(cfg.get("ai_enabled", False)), emit=False)
@@ -921,16 +835,6 @@ class SettingsPage(QWidget):
                 if edit.text() != value:
                     edit.setText(value)
                 edit.blockSignals(False)
-
-            first_code = canonical_lang(cfg.get("first_language")) or "zh-CN"
-            first_label = localized_language_label(first_code)
-            second_label = localized_language_label(cfg.get("second_language"))
-            other_label = localized_language_label("en" if first_code == "zh-CN" else "zh-CN")
-            self._lang_example.setText(
-                t("当前规则：框选 {other} → 译为 {first}；框选 {first} → 译为 {second}").format(
-                    other=other_label, first=first_label, second=second_label
-                )
-            )
         finally:
             self._loading = False
 

@@ -46,7 +46,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "例句": "Examples",
         "网络释义": "Web definitions",
         # storage
-        "语言": "Language",
         # settings
         "修改自动保存": "Changes saved automatically",
         # update
@@ -67,11 +66,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "正在安装更新，Nov 将自动重启…": "Installing update, Nov will restart automatically…",
         "已打开发布页面，请手动下载最新版本。": "Release page opened. Please download the latest version manually.",
         "无法启动更新程序：{error}": "Unable to start update installer: {error}",
-        "界面语言": "Interface language",
         "开机自动启动": "Launch at startup",
-        "Esc 关闭弹窗": "Esc closes popup",
-        "不抢焦点，选中不丢失": "Keeps focus & selection",
-        "原剪贴板无损还原": "Clipboard restored intact",
         "AI 增强翻译": "AI-enhanced translation",
         "接口地址": "Base URL",
         "模型名称": "Model name",
@@ -123,10 +118,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "未返回译文": "No translation returned",
         # concise settings
         "自定义 Nov 的偏好设置。": "Customize Nov's preferences.",
-        "修改后立即生效。": "Changes apply immediately.",
-        "通用": "General",
         "划词弹窗": "Selection popup",
-        "拖选文字后自动弹出工具条。": "Shows a toolbar beside text you select in any app.",
         "开机自启": "Launch at startup",
         "登录 Windows 后自动启动。": "Starts automatically after signing in to Windows.",
         "语音": "Voice",
@@ -160,9 +152,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "Token：输入 {prompt} · 输出 {completion} · 合计 {total}": "Tokens: input {prompt} · output {completion} · total {total}",
         "缓存结果，未消耗 Token": "Cached result, no tokens used",
         "接口未返回 Token 用量": "The API did not return token usage",
-        "目标语言": "Target language",
-        "框选内容默认翻译成该语言。": "The language selected text is translated into by default.",
-        "当前规则：框选 {other} → 译为 {first}；框选 {first} → 译为 {second}": "Current rule: {other} → {first}; {first} → {second}",
         "选择目标语言": "Target language",
         "点击切换目标语言": "Click to change the target language",
         "拖动可移动弹窗": "Drag to move the popup",
