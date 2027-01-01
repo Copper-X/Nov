@@ -4,20 +4,22 @@
 
 <h1 align="center">Nov</h1>
 
-<p align="center">面向中文用户的英语学习与中英互译桌面工具。</p>
+<p align="center">A lightweight, portable translation tool for Windows 64.</p>
 
 <p align="center">
-  <a href="https://github.com/Copper-X/Nov/releases/latest">下载最新版本</a> ·
-  <a href="LICENSE">MIT 许可证</a>
+  <a href="https://github.com/Copper-X/Nov/releases/latest">Download / 下载最新版本</a> ·
+  <a href="LICENSE">MIT License</a>
 </p>
 
 ---
 
+## Introduction
+
+**Nov** is a lightweight, portable translation tool for Windows 64. It provides translation and dictionary lookup, and currently supports only Chinese–English translation. It was built with TRAE using the DeepSeek-V4.1-Flash-1214 model.
+
 ## 介绍
 
-**Nov（十一月）** 是一款面向中文用户的 Windows 英语学习与中英互译工具。在任意窗口中选中文字，即可呼出弹窗快速翻译、查词和朗读；翻译句子时还会提示句中的固定短语与重点语法结构。它只支持中文与英文互译，界面为简体中文，支持 AI 增强翻译，所有个人数据仅保存在本机。
-
-应用启动后**不显示主界面**，只在右下角系统托盘显示一个小图标：右键托盘图标可打开设置窗口、检查更新或退出；左键点击托盘图标不会弹出任何窗口。
+**Nov（十一月）** 是一款面向 Windows 64 的轻量便携翻译工具，具有翻译、查阅等功能，目前只支持中英互译。使用 TRAE 建立，模型为 DeepSeek-V4.1-Flash-1214。
 
 ## 下载与安装
 

@@ -225,7 +225,7 @@ class AppController(QObject):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         tray = QSystemTrayIcon(brand_icon(), self)
-        tray.setToolTip(t("Nov · 划词助手"))
+        tray.setToolTip("Nov")
         menu = self._make_tray_menu()
         tray.setContextMenu(menu)
         # 左键点击托盘图标不做任何操作，只有右键菜单里的「设置…」才打开设置窗口
@@ -238,7 +238,7 @@ class AppController(QObject):
             return
         old_menu = self._tray_menu
         menu = self._make_tray_menu()
-        self._tray.setToolTip(t("Nov · 划词助手"))
+        self._tray.setToolTip("Nov")
         self._tray.setContextMenu(menu)
         self._tray_menu = menu
         if old_menu is not None:

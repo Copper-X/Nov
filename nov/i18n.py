@@ -18,7 +18,6 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     # ------------------------------------------------------------------ English
     "en": {
         # app / tray
-        "Nov · 划词助手": "Nov · Selection Assistant",
         "设置…": "Settings…",
         "退出 Nov": "Quit Nov",
         "Nov：划词服务启动失败": "Nov: Selection service failed to start",
