@@ -77,7 +77,7 @@ class _SettingsTitleBar(QWidget):
 
 
 class SettingsDialog(QWidget):
-    """独立设置窗口：由托盘菜单或托盘图标双击打开，关闭后仅隐藏到托盘。"""
+    """独立设置窗口：由左键点击托盘图标或右键菜单打开，关闭后仅隐藏到托盘。"""
 
     def __init__(self, controller) -> None:
         super().__init__(None)

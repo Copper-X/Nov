@@ -155,7 +155,7 @@ class AppController(QObject):
         if self._tray is not None and not self.is_quitting:
             self._tray.showMessage(
                 t("Nov 已在右下角托盘运行"),
-                t("在任意应用中拖选文字即可呼出翻译弹窗；右键右下角托盘图标可打开设置或退出。"),
+                t("在任意应用中拖选文字即可呼出翻译弹窗；左键点击右下角托盘图标可打开设置，右键可打开菜单。"),
                 brand_icon(),
                 4500,
             )
@@ -228,10 +228,18 @@ class AppController(QObject):
         tray.setToolTip("Nov")
         menu = self._make_tray_menu()
         tray.setContextMenu(menu)
-        # 左键点击托盘图标不做任何操作，只有右键菜单里的「设置…」才打开设置窗口
+        # 左键点击托盘图标直接打开设置窗口，右键弹出菜单（设置、检查更新、退出）
+        tray.activated.connect(self._on_tray_activated)
         tray.show()
         self._tray = tray
         self._tray_menu = menu
+
+    def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
+            self.open_settings()
 
     def _rebuild_tray_menu(self) -> None:
         if self._tray is None:

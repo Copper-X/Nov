@@ -163,7 +163,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "正在准备语音…": "Preparing audio…",
         "Nov 已在右下角托盘运行": "Nov is running in the tray at the bottom-right",
         "Nov 设置": "Nov Settings",
-        "在任意应用中拖选文字即可呼出翻译弹窗；右键右下角托盘图标可打开设置或退出。": "Select text in any app to bring up the translation popup. Right-click the tray icon at the bottom-right to open settings or quit.",
+        "在任意应用中拖选文字即可呼出翻译弹窗；左键点击右下角托盘图标可打开设置，右键可打开菜单。": "Select text in any app to bring up the translation popup. Left-click the tray icon at the bottom-right to open settings, or right-click to open the menu.",
         "检查更新…": "Check for updates…",
         "切换或编辑模型；修改接口地址或模型名称会自动保存为新模型。": "Switch or edit models; changing the API URL or model name saves it as a new model automatically.",
     },
