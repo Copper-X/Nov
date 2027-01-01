@@ -15,13 +15,13 @@
 
 ## Introduction
 
-**Nov** is a lightweight, portable translation tool for Windows 64. It provides translation and dictionary lookup, and currently supports only Chinese–English translation.
+A lightweight, portable translation tool for Windows 64, with translation and dictionary lookup. Currently supports Chinese–English only.
 
 Built with TRAE using the DeepSeek-V4.1-Flash-1214 model.
 
 ## Download & Installation
 
-Download the latest archive from [Releases](https://github.com/Copper-X/Nov/releases/latest), extract it completely, and run `InstallNov.exe` (Windows 10 / 11, 64-bit). The installer and uninstaller default to Chinese; click the small button on the window to switch to English.
+Get the latest archive from [Releases](https://github.com/Copper-X/Nov/releases/latest), extract it, and run `InstallNov.exe` (Windows 10 / 11, 64-bit).
 
 ## License
 
@@ -31,13 +31,13 @@ Download the latest archive from [Releases](https://github.com/Copper-X/Nov/rele
 
 ## 介绍
 
-**Nov（十一月）** 是一款面向 Windows 64 的轻量便携翻译工具，具有翻译、查阅等功能，目前只支持中英互译。
+面向 Windows 64 的轻量便携翻译工具，具有翻译、查阅等功能，目前只支持中英互译。
 
 使用 TRAE 建立，模型为 DeepSeek-V4.1-Flash-1214。
 
 ## 下载与安装
 
-从 [Releases](https://github.com/Copper-X/Nov/releases/latest) 下载最新压缩包，解压后运行 `InstallNov.exe`（Windows 10 / 11，64 位）。安装与卸载界面默认中文，可点击界面上的小按钮切换为英文。
+从 [Releases](https://github.com/Copper-X/Nov/releases/latest) 下载压缩包，解压后运行 `InstallNov.exe`（Windows 10 / 11，64 位）。
 
 ## 许可证
 
