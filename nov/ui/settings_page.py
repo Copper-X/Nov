@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
-from ..config import canonical_model_name, delete_profile_patch, ensure_profile, profile_display_label
+from ..config import canonical_model_name, delete_profile_patch, ensure_profile, profile_display_label, query_autostart
 from ..i18n import t
 from . import theme
 from .widgets import IconWidget, PillButton, RoundIconButton, SelectBox, ToggleSwitch, confirm_delete, enable_text_selection
@@ -807,7 +807,7 @@ class SettingsPage(QWidget):
     def _load_values(self, cfg: dict) -> None:
         self._loading = True
         try:
-            self._sw_autostart.setChecked(bool(cfg.get("autostart", False)), emit=False)
+            self._sw_autostart.setChecked(query_autostart(), emit=False)
             self._sw_online.setChecked(bool(cfg.get("tts_online", True)), emit=False)
             self._sw_ai.setChecked(bool(cfg.get("ai_enabled", False)), emit=False)
 

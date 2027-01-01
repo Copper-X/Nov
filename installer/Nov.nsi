@@ -413,6 +413,9 @@ Section "Uninstall"
     DeleteRegKey HKCU "${UNINST_KEY}"
     DeleteRegKey HKCU "${APP_KEY}"
     DeleteRegKey HKCU "${APP_PATH_KEY}"
+    ; 移除开机自启项及系统启动管理中的启用状态
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Nov"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Nov"
 
     ${If} $DeleteUserData == "1"
         RMDir /r "$APPDATA\Nov"

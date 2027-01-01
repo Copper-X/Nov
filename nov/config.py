@@ -427,6 +427,9 @@ class SettingsStore(QObject):
 
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _RUN_VALUE = "Nov"
+# 任务管理器 / Windows「设置 → 应用 → 启动」使用的启用状态；首字节 0x02 表示启用
+_APPROVED_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+_APPROVED_ENABLED = b"\x02" + b"\x00" * 11
 
 
 def autostart_command() -> str:
@@ -454,12 +457,22 @@ def apply_autostart(enabled: bool) -> tuple[bool, str]:
                     winreg.DeleteValue(key, _RUN_VALUE)
                 except FileNotFoundError:
                     pass
+        # 同步系统启动管理中的启用状态，避免被任务管理器 / 系统设置记为禁用
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, _APPROVED_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            if enabled:
+                winreg.SetValueEx(key, _RUN_VALUE, 0, winreg.REG_BINARY, _APPROVED_ENABLED)
+            else:
+                try:
+                    winreg.DeleteValue(key, _RUN_VALUE)
+                except FileNotFoundError:
+                    pass
         return True, ""
     except Exception as exc:  # 权限被限制时由调用方提示用户
         return False, str(exc)
 
 
 def query_autostart() -> bool:
+    """查询系统实际的开启状态（注册表自启项存在且未被系统禁用）。"""
     if os.name != "nt":
         return False
     try:
@@ -467,6 +480,15 @@ def query_autostart() -> bool:
 
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_READ) as key:
             winreg.QueryValueEx(key, _RUN_VALUE)
-            return True
     except Exception:
         return False
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _APPROVED_KEY, 0, winreg.KEY_READ) as key:
+            data, _kind = winreg.QueryValueEx(key, _RUN_VALUE)
+        if isinstance(data, (bytes, bytearray)) and data:
+            return data[0] == 0x02
+    except FileNotFoundError:
+        pass
+    except Exception:
+        return False
+    return True
