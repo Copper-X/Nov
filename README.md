@@ -15,7 +15,9 @@
 
 ## Introduction
 
-**Nov** is a lightweight, portable translation tool for Windows 64. It provides translation and dictionary lookup, and currently supports only Chinese–English translation. It was built with TRAE using the DeepSeek-V4.1-Flash-1214 model.
+**Nov** is a lightweight, portable translation tool for Windows 64. It provides translation and dictionary lookup, and currently supports only Chinese–English translation.
+
+Built with TRAE using the DeepSeek-V4.1-Flash-1214 model.
 
 ## Download & Installation
 
@@ -29,7 +31,9 @@ Download the latest archive from [Releases](https://github.com/Copper-X/Nov/rele
 
 ## 介绍
 
-**Nov（十一月）** 是一款面向 Windows 64 的轻量便携翻译工具，具有翻译、查阅等功能，目前只支持中英互译。使用 TRAE 建立，模型为 DeepSeek-V4.1-Flash-1214。
+**Nov（十一月）** 是一款面向 Windows 64 的轻量便携翻译工具，具有翻译、查阅等功能，目前只支持中英互译。
+
+使用 TRAE 建立，模型为 DeepSeek-V4.1-Flash-1214。
 
 ## 下载与安装
 
