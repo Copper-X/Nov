@@ -6,6 +6,8 @@
 
 <p align="center">A lightweight, portable translation tool for Windows 64.</p>
 
+<p align="center">一款轻量、便携的 Windows 64 翻译工具。</p>
+
 <p align="center">
   <a href="https://github.com/Copper-X/Nov/releases/latest">Download / 下载最新版本</a> ·
   <a href="LICENSE">MIT License</a>
